@@ -3,6 +3,7 @@ from datetime import date
 import pytest
 
 from infobueso import cli, core, reader
+from infobueso import verify as verify_module
 
 MIT = """MIT License
 
@@ -238,3 +239,10 @@ def test_plan_still_only_plans(tmp_path, monkeypatch, capsys):
     cli.main(["--plan", "--engines", "keenable", "--depth", "0", "q"])
     out, err = capsys.readouterr()
     assert err == "" and out.startswith("topic general · level 0 (") and out.endswith("sources: keenable · 0 pages\n")
+
+
+def test_the_passage_that_says_it_in_one_sentence_is_shown():
+    filler = "Nothing to see in this sentence about the weather of the region. " * 12
+    apart = "Quito has the highest taxes. The capital spends them. Ecuador grows. "
+    text = filler + "Quito is the capital of Ecuador. " + filler + (apart + filler) * 3
+    assert "Quito is the capital of Ecuador." in verify_module.check("Quito is the capital of Ecuador", "https://a.com", text).passage

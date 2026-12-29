@@ -295,7 +295,11 @@ def _best_window(sentences: list[Sentence], terms: list[Term]) -> tuple[list[Sen
             ties.append((first, last, found))
     if not ties:
         return [], set()
-    first, last, found = ties[len(ties) // 2]  # the middle one leaves context on both sides
+    # Words said together in one sentence are better evidence than the same words spread over several.
+    together = [max(len(h) for h in held[first:last]) for first, last, _ in ties]
+    ties = [tie for tie, count in zip(ties, together) if count == max(together)]
+    at = next((i for i in range(1, len(ties)) if ties[i][0] != ties[i - 1][0] + 1), len(ties))
+    first, last, found = ties[at // 2]  # the first run of them; its middle one leaves context on both sides
     return sentences[first:last], found
 
 
