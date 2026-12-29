@@ -48,8 +48,9 @@ class Level:
     pages: int  # pages opened
 
 
-# From bench/README.md: two engines are enough, and ten pages found nothing that six did not.
-LEVELS = [Level(1, 10, 10, 0), Level(2, 10, 12, 2), Level(2, 10, 15, 5), Level(2, 15, 20, 8)]
+# From bench/README.md: ten pages found nothing that six did not, and for a normal question 20 results with their full
+# text found as much as 12 results and 2 pages, in half the time.
+LEVELS = [Level(1, 10, 10, 0), Level(2, 10, 20, 0), Level(2, 10, 15, 5), Level(2, 15, 20, 8)]
 LEVEL_NAMES = ["quick", "normal", "comparison", "deep"]
 
 # While Parallel has a key and balance it takes Exa's place. Octen's balance is given once, so it only steps in.

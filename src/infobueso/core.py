@@ -15,6 +15,7 @@ WEAK = 0.6
 # From this share in the best result, a normal question stops at its first engine. On 200 public questions that was
 # half of them, and the second engine and the pages won as many of those as they lost.
 ENOUGH = 0.6
+PATIENCE = 1.5  # seconds the first engine has before the others start too; it normally answers in 0.6
 SPARE_PAGES = 2
 # Extra wait for a better page once there are enough.
 GRACE = 1.5
@@ -52,6 +53,11 @@ def usable(names: list[str], context) -> list[str]:
     swap = sources.parallel_has_balance(context) or not context.keys.get("exa")
     names = ["parallel" if name == "exa" and swap else name for name in names]
     return [name for name in dict.fromkeys(names) if sources.available(name, context)]
+
+
+def snippet_size(report: Report) -> int:
+    """Characters of each result to show: more when no page was opened, because then they are all there is."""
+    return 450 if report.pages else 700
 
 
 async def run(question: str, extra: list[str] | None = None, depth: int | None = None, topic: str | None = None,
@@ -96,13 +102,32 @@ async def run(question: str, extra: list[str] | None = None, depth: int | None =
                         covered.add(query)
             return lists
 
-        first = []
+        first, slow = [], None
         if depth is None and pages is None and not only and plan.depth == 1 and len(queries) == 1:
-            first = await ask(plan.engines[:1])
-            report.results = rank.fuse(first, plan.topic, plan.level.keep)
-            report.enough = rank.coverage(question, report.results, 1) >= ENOUGH
+            slow = asyncio.create_task(ask(plan.engines[:1]))
+            if (await asyncio.wait({slow}, timeout=PATIENCE))[0]:
+                first = slow.result()
+                slow = None
+                report.results = rank.fuse(first, plan.topic, plan.level.keep)
+                report.enough = rank.coverage(question, report.results, 1) >= ENOUGH
+            # A weak or late start needs a third engine: ask it now, at the same time as the second.
+            if not report.enough and rank.coverage(question, report.results) < WEAK:
+                spare = [name for name in fallback if name not in plan.engines]
+                if spare and len(plan.engines) > 1:
+                    plan.engines.append(spare[0])
+                    report.escalated = True
+            others = plan.engines[1:]
+        else:
+            others = plan.engines
         if not report.enough:
-            lists = first + await ask(plan.engines[1:] if first else plan.engines)
+            lists = first + (await ask(others) if others else [])
+            if slow:
+                if not lists:
+                    lists = await slow
+                slow.cancel()
+                await asyncio.gather(slow, return_exceptions=True)
+                if plan.engines[0] not in report.used:
+                    report.problems.append(f"{plan.engines[0]}: too slow, not waited for")
             report.results = rank.fuse(lists, plan.topic, plan.level.keep)
         if not only and not report.enough:
             tried = set(plan.engines)
@@ -110,7 +135,7 @@ async def run(question: str, extra: list[str] | None = None, depth: int | None =
             weak = rank.coverage(question, report.results) < WEAK
             missing = plan.level.engines - web_ok
             spare = [name for name in fallback if name not in tried]
-            wanted = max(missing, 1 if weak and plan.depth < 2 else 0)
+            wanted = max(missing, 1 if weak and plan.depth < 2 and not report.escalated else 0)
             if wanted > 0 and spare:
                 report.escalated = True
                 for name in spare:

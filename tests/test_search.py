@@ -149,11 +149,28 @@ def test_a_normal_question_stops_when_the_first_engine_covers_it(tmp_path):
     report, calls = ask(tmp_path, question, {"keenable": good, "exa": good})
     assert ([c[0] for c in calls], report.pages, report.enough) == (["keenable"], [], True)
     report, calls = ask(tmp_path, question, {"keenable": weak, "exa": good})
-    assert ([c[0] for c in calls], len(report.pages), report.enough) == (["keenable", "exa"], 2, False)
+    assert ([c[0] for c in calls], report.pages, report.enough) == (["keenable", "exa", "parallel"], [], False)
     # Whoever chooses the depth, the pages or the searches gets all of it.
     for choice in (dict(depth=1), dict(pages=1), dict(extra=["another fact"])):
         report, calls = ask(tmp_path, question, {"keenable": good, "exa": good}, **choice)
-        assert "exa" in [c[0] for c in calls] and report.pages
+        assert "exa" in [c[0] for c in calls] and len(report.pages) == choice.get("pages", 0)
+
+
+def test_the_other_engines_are_asked_together_and_a_slow_first_one_is_not_waited_for(tmp_path, monkeypatch):
+    def timed(delays):
+        async def search(context, name, query, *_):
+            await asyncio.sleep(delays[name])
+            return [hit(f"https://{name}.com", "Something else")], ""
+
+        return asyncio.run(core.run("Ley 31435 libro de reclamaciones plazo", store=Store(tmp_path / "t.db"),
+                                    keys={"exa": "k"}, search=search, read=fake_read))
+
+    report = timed({"keenable": 0, "exa": 0.3, "parallel": 0.3})
+    assert report.used == ["keenable", "exa", "parallel"] and report.seconds < 0.5
+    monkeypatch.setattr(core, "PATIENCE", 0.05)
+    report = timed({"keenable": 5, "exa": 0.1, "parallel": 0.1})
+    assert report.used == ["exa", "parallel"]
+    assert report.seconds < 1 and "keenable: too slow, not waited for" in report.problems
 
 
 def test_unreadable_page_is_replaced_by_the_next(tmp_path):

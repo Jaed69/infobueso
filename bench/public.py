@@ -13,6 +13,7 @@ Both licences allow redistribution. Questions and reference answers are copied u
 
 The ketch arm runs the program named by KETCH with an empty HOME and no *_API_KEY variables.
 The `full` arm is infobueso without its early stop; `nokeys` is infobueso as it is before --setup.
+The wigolo arms use a running `wigolo serve`, one question at a time so that its engines do not refuse it.
 Each arm keeps its own cache in results/SET-ARM.db, but spending is read from and written to the real ledger,
 so the spending caps hold. Running again only does what is missing.
 """
@@ -121,7 +122,7 @@ class ArmStore(Store):
 def received(report) -> str:
     """What the agent would get, as in run.py."""
     opened = {p.number for p in report.pages}
-    parts = [f"{r.title} {r.url} {r.date} {'' if n in opened else r.snippet[:450]}"
+    parts = [f"{r.title} {r.url} {r.date} {'' if n in opened else r.snippet[:core.snippet_size(report)]}"
              for n, r in enumerate(report.results, 1)]
     return "\n".join(parts + [p.text for p in report.pages])
 
@@ -181,7 +182,41 @@ async def ketch(question: str, store: Store) -> dict:
                 problems=[f"ketch: {problem}"] if problem else [])
 
 
-ARMS = {"infobueso": infobueso, "nokeys": nokeys, "full": full, "keenable": keenable, "ketch": ketch}
+async def _wigolo(question: str, depth: str) -> dict:
+    """One search in a warm `wigolo serve`, as its authors recommend, with everything it returns as evidence."""
+    started = time.monotonic()
+    problems, found = [], {}
+    try:
+        async with httpx.AsyncClient(timeout=90) as http:
+            response = await http.post("http://127.0.0.1:3333/v1/search",
+                                       json={"query": question, "search_depth": depth, "max_results": 10})
+            found = response.json()
+            if response.is_error:
+                problems.append(f"wigolo: HTTP {response.status_code}")
+    except httpx.ConnectError:
+        sys.exit("public.py: the wigolo arms need `wigolo serve` running")
+    except (httpx.HTTPError, ValueError) as error:
+        problems.append(f"wigolo: {type(error).__name__}")
+    seconds = time.monotonic() - started
+    parts = [f"{r['title']} {r['url']} {r.get('published_date') or ''} {r.get('snippet') or ''}\n"
+             f"{r.get('markdown_content') or ''}" for r in found.get("results") or []]
+    parts += [e.get("excerpt") or "" for e in found.get("evidence") or []]
+    problems += [f"wigolo: {w.get('engine')} {w.get('code')}" for w in found.get("engine_warnings") or []]
+    if not parts:
+        problems.append(f"wigolo: {found.get('status')} {found.get('reason') or ''}")
+    await asyncio.sleep(1)  # it reads public search pages from this address: asking faster gets it blocked
+    return dict(seconds=seconds, evidence="\n".join(parts), used=found.get("engines_used") or [], problems=problems)
+
+
+async def wigolo(question: str, store: Store) -> dict:
+    return await _wigolo(question, "balanced")
+
+
+async def wigolo_deep(question: str, store: Store) -> dict:
+    return await _wigolo(question, "deep")
+
+
+ARMS = {"wigolo": wigolo, "wigolo-deep": wigolo_deep, "infobueso": infobueso, "nokeys": nokeys, "full": full, "keenable": keenable, "ketch": ketch}
 
 
 def save(path: Path, rows: dict[str, dict]) -> None:
@@ -194,7 +229,7 @@ def save(path: Path, rows: dict[str, dict]) -> None:
 
 
 async def collect(name: str, questions: list[dict], rows: dict[str, dict], real: Store, prefix: str) -> None:
-    gate = asyncio.Semaphore(CONCURRENCY)
+    gate = asyncio.Semaphore(1 if name.startswith("wigolo") else CONCURRENCY)
 
     async def one(item: dict) -> None:
         async with gate:

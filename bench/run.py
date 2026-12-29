@@ -41,7 +41,7 @@ ARMS = {
 
 def received(report) -> str:
     opened = {p.number for p in report.pages}
-    parts = [f"{r.title} {r.url} {r.date} {'' if n in opened else r.snippet[:450]}"
+    parts = [f"{r.title} {r.url} {r.date} {'' if n in opened else r.snippet[:core.snippet_size(report)]}"
              for n, r in enumerate(report.results, 1)]
     return "\n".join(parts + [p.text for p in report.pages])
 
