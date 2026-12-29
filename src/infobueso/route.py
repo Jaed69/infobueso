@@ -49,8 +49,9 @@ class Level:
 
 
 # From bench/README.md: ten pages found nothing that six did not, and for a normal question 20 results with their full
-# text found as much as 12 results and 2 pages, in half the time.
-LEVELS = [Level(1, 10, 10, 0), Level(2, 10, 20, 0), Level(2, 10, 15, 5), Level(2, 15, 20, 8)]
+# text found as much as 12 results and 2 pages, in half the time. With sub-questions one engine is enough: a second one
+# found nothing new, and pages both agree on pushed out the only page that had the fact.
+LEVELS = [Level(1, 10, 10, 0), Level(2, 10, 20, 0), Level(1, 10, 25, 0), Level(2, 15, 30, 8)]
 LEVEL_NAMES = ["quick", "normal", "comparison", "deep"]
 
 # While Parallel has a key and balance it takes Exa's place. Octen's balance is given once, so it only steps in.
@@ -149,6 +150,8 @@ def plan(question: str, depth: int | None = None, topic: str | None = None, quer
     topic = topic or topic_of(question)
     if depth is None:
         depth, reason = depth_of(question, queries)
+        if depth == 2 and queries == 1:  # several facts but one search: let the other engines help when it is weak
+            depth = 1
     else:
         reason = "chosen by the caller"
     level = LEVELS[depth]

@@ -150,16 +150,17 @@ def script(path: Path, body: str) -> str:
     return str(path)
 
 
-def test_ketch_gets_a_clean_home_and_no_keys(bench, monkeypatch):
+def test_ketch_gets_a_clean_home_and_only_the_shared_key(bench, monkeypatch):
     fake = script(bench.path / "ketch", "import json, os, sys\n"
                   "print(json.dumps([sys.argv[1:], os.environ['HOME'], [k for k in os.environ if k.endswith('_API_KEY')]]))\n")
     monkeypatch.setenv("KETCH", fake)
+    monkeypatch.setattr(public.keys, "load_keys", lambda: {"keenable": "a", "exa": "b"})
     monkeypatch.setenv("EXA_API_KEY", "not-a-real-key")
     public.main(["ketch", "--n", "1"])
     row = bench.rows("ketch")["a"]
     argv, home, keys = json.loads(row["evidence"])
     assert argv == ["search", "first?", "--backend", "keenable", "--limit", "10"]
-    assert home != str(Path.home()) and not Path(home).exists() and keys == []
+    assert home != str(Path.home()) and not Path(home).exists() and keys == ["KETCH_KEENABLE_API_KEY"]
     assert row["used"] == ["keenable"] and row["usd"] == 0 and row["problems"] == []
 
 

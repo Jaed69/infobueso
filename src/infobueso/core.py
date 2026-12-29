@@ -22,6 +22,10 @@ GRACE = 1.5
 # These only get the main question: Google is slow and limited, the keyless ones reject bursts.
 # Exa spends a monthly balance, so it gets the sub-questions from depth 2 on.
 MAIN_ONLY = {"google", "parallel", "duckduckgo"}
+# Seconds for the sources that only add to the web engines, once one of these has answered. Paper indexes take from 0.5
+# to 20; Google in a browser needs about 5. A deep round waits longer.
+EXTRA_SECONDS = {"google": 8}
+EXTRA_NORMAL, EXTRA_DEEP = 2.5, 10
 # Longest wait for pages, by depth.
 READ_SECONDS = [6, 7, 12, 18]
 
@@ -86,8 +90,22 @@ async def run(question: str, extra: list[str] | None = None, depth: int | None =
 
         async def ask(names: list[str], missing: list[str] | None = None) -> list[list]:
             jobs = [(n, q) for n in names for q in missing or (queries[:1] if n in main_only else queries)]
-            answers = await asyncio.gather(*(
-                search(context, n, q, plan.level.count, sources.since_date(since), max_age) for n, q in jobs))
+            began = time.monotonic()
+            tasks = [asyncio.create_task(search(context, n, q, plan.level.count, sources.since_date(since), max_age))
+                     for n, q in jobs]
+            web = [task for task, (name, _) in zip(tasks, jobs) if name in route.FALLBACK]
+            if not only and (report.used or any([found for found, _ in await asyncio.gather(*web)])):
+                for task, (name, _) in zip(tasks, jobs):
+                    limit = EXTRA_DEEP if plan.depth == 3 else EXTRA_SECONDS.get(name, EXTRA_NORMAL)
+                    if task not in web:
+                        await asyncio.wait({task}, timeout=max(0, began + limit - time.monotonic()))
+                        if not task.done():
+                            task.cancel()
+                await asyncio.gather(*web)
+            answers = [([], "too slow, not waited for") if isinstance(answer, asyncio.CancelledError) else answer
+                       for answer in await asyncio.gather(*tasks, return_exceptions=True)]
+            if broken := next((a for a in answers if isinstance(a, BaseException)), None):
+                raise broken
             lists = []
             for (name, query), (results, error) in zip(jobs, answers):
                 if name not in report.used and results:
@@ -150,8 +168,8 @@ async def run(question: str, extra: list[str] | None = None, depth: int | None =
         # The engine that takes the sub-questions may have failed: hand them to one that works.
         working = [name for name in route.FALLBACK if name in report.used]
         if working and not report.enough and (left := [q for q in queries if q not in covered]):
-            for query in left:
-                lists += await ask(working[:1], [query])
+            lists += [found for more in await asyncio.gather(*(ask(working[:1], [query]) for query in left))
+                      for found in more]
             report.results = rank.fuse(lists, plan.topic, plan.level.keep)
         if report.used and (left := [q for q in queries if q not in covered]):
             report.problems.append("nothing found for: " + "; ".join(left))

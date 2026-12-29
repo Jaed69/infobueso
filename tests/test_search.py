@@ -173,6 +173,23 @@ def test_the_other_engines_are_asked_together_and_a_slow_first_one_is_not_waited
     assert report.seconds < 1 and "keenable: too slow, not waited for" in report.problems
 
 
+def test_a_slow_paper_index_is_not_waited_for_when_the_web_answered(tmp_path, monkeypatch):
+    monkeypatch.setattr(core, "EXTRA_NORMAL", 0.1)
+
+    def timed(web):
+        async def search(context, name, query, *_):
+            await asyncio.sleep(0 if name in route.FALLBACK else 0.5)
+            return (web if name in route.FALLBACK else [hit("https://doi.org/1", "Paper")]), ""
+
+        return asyncio.run(core.run("sleep trial", ["another fact"], topic="academic", store=Store(tmp_path / "t.db"),
+                                    keys={}, search=search, read=fake_read))
+
+    report = timed([hit("https://k.com", "sleep trial")])
+    assert report.used == ["keenable"] and report.seconds < 0.4
+    assert "openalex: too slow, not waited for" in report.problems
+    assert "openalex" in timed([]).used  # nothing else answered: it is worth the wait
+
+
 def test_unreadable_page_is_replaced_by_the_next(tmp_path):
     results = [hit("https://closed.com", "Meltano license A"), hit("https://open.com", "Meltano license B")]
     report, _ = ask(tmp_path, "Meltano license", {"keenable": (results, "")}, pages=1)
@@ -356,7 +373,9 @@ def test_who_gets_the_sub_questions(tmp_path):
     assert sorted(calls) == [("exa", "bakery opening hours"), ("google", "bakery opening hours"),
                              ("keenable", "bakery opening hours"), ("keenable", "other search")]
     _, calls = ask(tmp_path, "compare a and b", {n: good for n in ("keenable", "exa")}, extra=["other"], depth=2)
-    assert ("exa", "other") in calls
+    assert calls == [("keenable", "compare a and b"), ("keenable", "other")]  # one engine is enough
+    report, calls = ask(tmp_path, "compare a and b", {n: good for n in ("keenable", "exa")}, extra=["other"], depth=3)
+    assert ("exa", "other") in calls and report.pages
 
 
 def test_sub_questions_are_searched_when_the_main_engine_fails(tmp_path):
@@ -407,7 +426,7 @@ def test_plan_shows_the_decision_without_searching(tmp_path, monkeypatch, capsys
     monkeypatch.delenv("PARALLEL_API_KEY", raising=False)
     main(["--plan", "SQLMesh vs dbt license"])
     assert capsys.readouterr().out == (
-        "topic code · level 2 (compares options) · sources: keenable, parallel, github · 5 pages\n")
+        "topic code · level 1 (compares options) · sources: keenable, parallel, github · 0 pages\n")
 
 
 def test_unknown_engine_is_rejected(capsys):

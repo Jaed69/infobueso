@@ -11,7 +11,8 @@ unseen.json (--set unseen) has another 200, seed 2027, never used to choose a se
       https://huggingface.co/datasets/google/frames-benchmark
 Both licences allow redistribution. Questions and reference answers are copied unchanged.
 
-The ketch arm runs the program named by KETCH with an empty HOME and no *_API_KEY variables.
+The ketch arm runs the program named by KETCH with an empty HOME and no *_API_KEY variables, except
+the same Keenable key that infobueso uses.
 The `full` arm is infobueso without its early stop; `nokeys` is infobueso as it is before --setup.
 The wigolo arms use a running `wigolo serve`, one question at a time so that its engines do not refuse it.
 Each arm keeps its own cache in results/SET-ARM.db, but spending is read from and written to the real ledger,
@@ -134,9 +135,12 @@ async def _search(question: str, store: Store, **options) -> dict:
     return dict(seconds=report.seconds, evidence=received(report), used=report.used, problems=report.problems)
 
 
+SPLIT: dict[str, list[str]] = {}  # with --split: the sub-questions of each question, the same for every arm
+
+
 async def infobueso(question: str, store: Store) -> dict:
     core.ENOUGH = ENOUGH  # arms run one after another
-    return await _search(question, store)
+    return await _search(question, store, extra=SPLIT.get(question))
 
 
 async def nokeys(question: str, store: Store) -> dict:
@@ -155,9 +159,18 @@ async def keenable(question: str, store: Store) -> dict:
 
 
 async def ketch(question: str, store: Store) -> dict:
+    """One call, or one per sub-question at the same time, as an agent that calls tools in parallel would do."""
+    calls = await asyncio.gather(*(_ketch(q) for q in [question, *SPLIT.get(question, [])]))
+    return dict(seconds=max(c["seconds"] for c in calls), evidence="\n".join(c["evidence"] for c in calls),
+                used=calls[0]["used"], problems=[p for c in calls for p in c["problems"]])
+
+
+async def _ketch(question: str) -> dict:
     with tempfile.TemporaryDirectory() as home:
         env = {name: value for name, value in os.environ.items()
                if not name.endswith("_API_KEY") and not name.startswith("XDG_")}
+        if key := keys.load_keys().get("keenable"):  # the same key for everyone: without it Keenable limits the rate
+            env["KETCH_KEENABLE_API_KEY"] = key
         started = time.monotonic()
         process = await asyncio.create_subprocess_exec(
             os.environ["KETCH"], "search", question, "--backend", "keenable", "--limit", "10",
@@ -204,7 +217,8 @@ async def _wigolo(question: str, depth: str) -> dict:
     problems += [f"wigolo: {w.get('engine')} {w.get('code')}" for w in found.get("engine_warnings") or []]
     if not parts:
         problems.append(f"wigolo: {found.get('status')} {found.get('reason') or ''}")
-    await asyncio.sleep(1)  # it reads public search pages from this address: asking faster gets it blocked
+    # It reads public search pages from this address, which refuse it when it asks often.
+    await asyncio.sleep(float(os.environ.get("WIGOLO_PAUSE", "1")))
     return dict(seconds=seconds, evidence="\n".join(parts), used=found.get("engines_used") or [], problems=problems)
 
 
@@ -229,7 +243,7 @@ def save(path: Path, rows: dict[str, dict]) -> None:
 
 
 async def collect(name: str, questions: list[dict], rows: dict[str, dict], real: Store, prefix: str) -> None:
-    gate = asyncio.Semaphore(1 if name.startswith("wigolo") else CONCURRENCY)
+    gate = asyncio.Semaphore(1 if SPLIT or name.startswith("wigolo") else CONCURRENCY)
 
     async def one(item: dict) -> None:
         async with gate:
@@ -298,6 +312,27 @@ def report(results: dict[str, dict[str, dict]]) -> None:
                   " tokens per question")
 
 
+async def split(questions: list[dict], path: Path) -> None:
+    """Let the small model write the sub-questions once, without seeing any result."""
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    gate = asyncio.Semaphore(grade.CONCURRENCY)
+
+    async def one(item: dict) -> None:
+        async with gate:
+            reply, _, _ = await grade.ask(
+                "Write 2 to 4 web searches that together find the facts needed to answer the question. Each one looks for"
+                " a different fact and makes sense alone. One per line, nothing else.\n\nQuestion: " + item["q"])
+        lines = [re.sub(r"^\W*\d*[.)]?\s*", "", line).strip() for line in reply.splitlines()]
+        saved[item["id"]] = [line for line in lines if line][:4]
+        path.write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
+
+    async with asyncio.TaskGroup() as group:
+        for item in questions:
+            if item["id"] not in saved:
+                group.create_task(one(item))
+    SPLIT.update({item["q"]: saved[item["id"]] for item in questions})
+
+
 async def run(arms: list[str], questions: list[dict], answers: bool, fresh: bool, prefix: str = "public",
               regrade: bool = False) -> None:
     RESULTS.mkdir(exist_ok=True)
@@ -325,6 +360,8 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("arms", nargs="*", metavar="ARM", help=", ".join(ARMS))
     p.add_argument("--set", choices=["public", "unseen"], default="public", help="which 200 questions")
+    p.add_argument("--split", action="store_true",
+                   help="only the FRAMES questions, with sub-questions written by the small model for every arm")
     p.add_argument("--n", type=int, help="only the first N questions")
     p.add_argument("--answers", action="store_true", help="also answer from the evidence and grade the answers")
     p.add_argument("--regrade", action="store_true", help="with --answers: grade the saved answers again")
@@ -345,9 +382,18 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("public.py: the ketch arm needs KETCH=/path/to/ketch")
     if args.answers and not shutil.which(grade.command()[0]):
         sys.exit(f"public.py: {grade.command()[0]} is not installed; set ANSWER_COMMAND")
-    questions = json.loads((HERE / f"{args.set}.json").read_text(encoding="utf-8"))[:args.n]
+    questions = json.loads((HERE / f"{args.set}.json").read_text(encoding="utf-8"))
+    prefix = args.set
+    if args.split:
+        if set(arms) - {"infobueso", "nokeys", "ketch"}:
+            p.error("--split works with infobueso, nokeys and ketch")
+        questions, prefix = [q for q in questions if q["source"] == "frames"], f"{args.set}-split"
+    questions = questions[:args.n]
     try:
-        asyncio.run(run(arms, questions, args.answers, args.fresh, args.set, args.regrade))
+        if args.split:
+            RESULTS.mkdir(exist_ok=True)
+            asyncio.run(split(questions, RESULTS / f"{args.set}-queries.json"))
+        asyncio.run(run(arms, questions, args.answers, args.fresh, prefix, args.regrade))
     except* NoConnection:
         sys.exit("public.py: no connection. Finished questions are saved; run the same command again.")
 

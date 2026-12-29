@@ -17,8 +17,8 @@ HELP = """Web search that picks its own sources and depth.
 levels (--depth):
   0 quick        one fact: 1 engine, no pages opened
   1 normal       1 engine, and 2 or 3 when its best result does not cover the question; no pages opened
-  2 comparison   2 engines with every sub-question and 5 pages
-  3 deep         the same with 8 pages and more results, for one round of research
+  2 comparison   1 engine with every sub-question at the same time; the others step in when it fails
+  3 deep         2 engines, more results and 8 pages opened, for one round of research
 """
 
 
