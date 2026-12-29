@@ -1,4 +1,4 @@
-"""`buscar --doctor`: try every source once and say how to fix what does not work."""
+"""`infobueso --doctor`: try every source once and say how to fix what does not work."""
 
 import asyncio
 
@@ -7,7 +7,7 @@ import httpx
 from .engines import AGENT, ENGINES, Context, available, search
 from .store import NAMES, Store, load_keys
 
-SETUP = "add a free key with `buscar --setup`"
+SETUP = "add a free key with `infobueso --setup`"
 FIX = {
     "keenable": SETUP, "parallel": SETUP, "exa": SETUP, "octen": SETUP, "openalex": SETUP,
     "github": "install GitHub's `gh` and run `gh auth login`",

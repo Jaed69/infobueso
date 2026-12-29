@@ -1,6 +1,6 @@
 [project]
-name = "buscar-web"
-version = "0.2.0"
+name = "infobueso"
+version = "0.3.0"
 description = "Web search for AI agents that picks its own sources and depth, inside free tiers"
 readme = "README.md"
 license = "MIT"
@@ -10,17 +10,18 @@ requires-python = ">=3.11"
 dependencies = ["httpx>=0.28", "trafilatura>=2.0", "pypdf>=5", "mcp>=2"]
 
 [project.urls]
-Repository = "https://github.com/Jaed69/buscar"
+Repository = "https://github.com/Jaed69/infobueso"
 
 [project.scripts]
-buscar = "buscador.cli:main"
+infobueso = "infobueso.cli:main"
+buscar = "infobueso.cli:main"  # its first name
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/buscador"]
+packages = ["src/infobueso"]
 
 [dependency-groups]
 dev = ["pytest>=8"]

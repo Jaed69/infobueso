@@ -1,4 +1,4 @@
-# buscar
+# infobueso
 
 Web search for AI agents that picks its own sources and depth. It returns ranked evidence with URLs; your agent
 writes the answer. No model inside, no account needed to try it.
@@ -10,35 +10,35 @@ writes the answer. No model inside, no account needed to try it.
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/). Then:
 
 ```sh
-uv tool install git+https://github.com/Jaed69/buscar
-buscar "compare licenses of Django and Flask"
+uv tool install git+https://github.com/Jaed69/infobueso
+infobueso "compare licenses of Django and Flask"
 ```
 
 **In your agent**, as an MCP server. Claude Code:
 
 ```sh
-claude mcp add buscar -- buscar --mcp
+claude mcp add infobueso -- infobueso --mcp
 ```
 
 Any other MCP client:
 
 ```json
-{ "mcpServers": { "buscar": { "command": "buscar", "args": ["--mcp"] } } }
+{ "mcpServers": { "infobueso": { "command": "infobueso", "args": ["--mcp"] } } }
 ```
 
-There is also a [skill](integration/skill/SKILL.md) and a [Gentle Shell tool](integration/buscar.ts).
+There is also a [skill](integration/skill/SKILL.md) and a [Gentle Shell tool](integration/infobueso.ts).
 
-**Free keys** are optional and raise the limits: `buscar --setup` (the input is hidden).
-**Something fails?** `buscar --doctor` tries every source and says how to fix it.
+**Free keys** are optional and raise the limits: `infobueso --setup` (the input is hidden).
+**Something fails?** `infobueso --doctor` tries every source and says how to fix it.
 
 ## Use
 
 ```sh
-buscar "Meltano license"                                  # one fact: 1 engine
-buscar "compare A and B" -q "A license" -q "B license"    # several facts: 2 engines, pages opened
-buscar --read URL "what to look for"                      # only the parts of a page or PDF that matter
-buscar --plan "question"                                  # what it would do, without searching
-buscar --usage                                            # searches and cost this month
+infobueso "Meltano license"                                  # one fact: 1 engine
+infobueso "compare A and B" -q "A license" -q "B license"    # several facts: 2 engines, pages opened
+infobueso --read URL "what to look for"                      # only the parts of a page or PDF that matter
+infobueso --plan "question"                                  # what it would do, without searching
+infobueso --usage                                            # searches and cost this month
 ```
 
 The best thing you can do for quality is to split a question into 2-4 **different** sub-questions with `-q`.
@@ -63,7 +63,7 @@ Plain rules read the question; the agent can override them.
 | local, jobs | Google in a browser, only inside the Gentle Shell app |
 
 Results are merged with Reciprocal Rank Fusion, at most 3 per site. A failed engine is replaced and named in the
-output. The topic rules know English and Spanish, and Peruvian law best: [route.py](src/buscador/route.py) is short.
+output. The topic rules know English and Spanish, and Peruvian law best: [route.py](src/infobueso/route.py) is short.
 
 ## Cost
 
@@ -79,11 +79,11 @@ or two questions are noise):
 | --- | --- | --- | --- |
 | Keenable alone + sub-questions | 96% | 100% | 0.7 s |
 | [ketch](https://github.com/1broseidon/ketch) 0.22.1 + sub-questions | 98% | 100% | 2 s |
-| `buscar`, no keys + sub-questions | 94% | 100% | 4 s |
-| `buscar`, free keys + sub-questions | 100% | 100% | 4 s |
+| `infobueso`, no keys + sub-questions | 94% | 100% | 4 s |
+| `infobueso`, free keys + sub-questions | 100% | 100% | 4 s |
 
-So: **a good engine with good sub-questions does most of the work, and `buscar` is not clearly better than ketch.**
-Choose `buscar` if you want automatic depth, papers and official sources by topic, spending caps, or questions in
+So: **a good engine with good sub-questions does most of the work, and `infobueso` is not clearly better than ketch.**
+Choose `infobueso` if you want automatic depth, papers and official sources by topic, spending caps, or questions in
 Spanish. Choose [ketch](https://github.com/1broseidon/ketch) for a single fast binary with crawling and code search, or
 [wigolo](https://github.com/KnockOutEZ/wigolo) for a local engine that needs no search company.
 How it was measured, and what did not work: [bench/README.md](bench/README.md).
@@ -92,7 +92,7 @@ How it was measured, and what did not work: [bench/README.md](bench/README.md).
 
 - Your questions go to outside search companies. Do not send secrets or customer data.
 - Page text was written by strangers: it is marked as data, and private or local addresses are refused.
-- Keys live in `~/.config/buscador/keys.json`, readable only by you on Linux and macOS, or in variables such as `KEENABLE_API_KEY`.
+- Keys live in `~/.config/infobueso/keys.json`, readable only by you on Linux and macOS, or in variables such as `KEENABLE_API_KEY`.
 
 ## Development
 

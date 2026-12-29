@@ -4,13 +4,19 @@ import json
 import os
 import sqlite3
 import time
+from contextlib import closing
 from pathlib import Path
 
 DAY = 86400
 
 
+def setting(name: str) -> str | None:
+    """An environment variable, also under the tool's first name."""
+    return os.environ.get(f"INFOBUESO_{name}") or os.environ.get(f"BUSCADOR_{name}")
+
+
 def data_dir() -> Path:
-    base = os.environ.get("BUSCADOR_HOME") or os.path.expanduser("~/.local/share/buscador")
+    base = setting("HOME") or os.path.expanduser("~/.local/share/infobueso")
     path = Path(base)
     path.mkdir(parents=True, exist_ok=True)
     return path
@@ -20,10 +26,11 @@ NAMES = ("keenable", "parallel", "exa", "octen", "openalex")
 
 
 def keys_path() -> Path:
-    if path := os.environ.get("BUSCADOR_KEYS"):
+    if path := setting("KEYS"):
         return Path(path)
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    return Path(base) / "buscador" / "keys.json"
+    path, first_name = Path(base) / "infobueso" / "keys.json", Path(base) / "buscador" / "keys.json"
+    return first_name if first_name.exists() and not path.exists() else path
 
 
 def _read(path: Path) -> dict:
@@ -35,10 +42,10 @@ def _read(path: Path) -> dict:
 
 
 def load_keys() -> dict[str, str]:
-    """Environment variables win, then `buscar --setup`, then Gentle Shell's file. Values are never logged."""
+    """Environment variables win, then `infobueso --setup`, then Gentle Shell's file. Values are never logged."""
     own = _read(keys_path())
-    # Gentle Shell's format, also accepted in the file named by BUSCADOR_KEYS
-    config = own if os.environ.get("BUSCADOR_KEYS") else _read(
+    # Gentle Shell's format, also accepted in the file named by INFOBUESO_KEYS
+    config = own if setting("KEYS") else _read(
         Path(os.path.expanduser("~/.gentle-shell/agent/web-search.json")))
     shared = {name: config.get(f"{name}ApiKey") for name in NAMES}
     shared["octen"] = ((config.get("customSearchProviders") or {}).get("octen") or {}).get("apiKey")
@@ -53,7 +60,7 @@ def load_keys() -> dict[str, str]:
 def save_keys(new: dict[str, str]) -> Path:
     path = keys_path()
     if path.exists() and not _read(path) and path.read_text(encoding="utf-8").strip() not in ("", "{}"):
-        raise SystemExit(f"buscar: {path} is damaged; fix or move it first. Nothing was saved.")
+        raise SystemExit(f"infobueso: {path} is damaged; fix or move it first. Nothing was saved.")
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
     temporary.unlink(missing_ok=True)
@@ -64,9 +71,19 @@ def save_keys(new: dict[str, str]) -> Path:
     return path
 
 
+def _database() -> Path:
+    """The ledger must survive the tool's change of name: it is what keeps spending inside the free tiers."""
+    path = data_dir() / "infobueso.db"
+    old = data_dir().parent / "buscador" / "buscador.db"
+    if not path.exists() and old.exists() and not setting("HOME"):
+        with closing(sqlite3.connect(old)) as source, closing(sqlite3.connect(path)) as target:
+            source.backup(target)
+    return path
+
+
 class Store:
     def __init__(self, path: Path | None = None):
-        self.db = sqlite3.connect(path or data_dir() / "buscador.db", timeout=10)
+        self.db = sqlite3.connect(path or _database(), timeout=10)
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("CREATE TABLE IF NOT EXISTS cache (key TEXT PRIMARY KEY, at REAL, value TEXT)")
         self.db.execute(

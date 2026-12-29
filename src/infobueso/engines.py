@@ -18,7 +18,7 @@ import httpx
 from .store import DAY, Store
 
 SNIPPET = 700
-AGENT = "buscador/0.1 (personal research tool)"
+AGENT = "infobueso (+https://github.com/Jaed69/infobueso)"
 # Google in the browser: no account, few searches, stop at a captcha.
 GOOGLE_PER_DAY = 25
 # Exa's free balance is $10 a month; stop before it could cost anything.
@@ -71,7 +71,7 @@ async def keenable(ctx, query, count, since):
     if key := ctx.keys.get("keenable"):
         url, headers = "https://api.keenable.ai/v1/search", {"X-API-Key": key}
     else:
-        url, headers = "https://api.keenable.ai/v1/search/public", {"X-Keenable-Title": "buscador"}
+        url, headers = "https://api.keenable.ai/v1/search/public", {"X-Keenable-Title": "infobueso"}
     data = await _json(ctx, "POST", url, json=body, headers=headers)
     return [
         Result(r["url"], clean(r.get("title")), clean(r.get("snippet") or r.get("description")),
@@ -300,7 +300,7 @@ async def google(ctx, query, count, since):
     if ctx.store.get("google-captcha", DAY):
         raise EngineError("paused for a day after a captcha")
     url = f"https://www.google.com/search?q={quote(query + (f' after:{since}' if since else ''))}"
-    tab = f"buscador-{uuid.uuid4().hex[:8]}"
+    tab = f"infobueso-{uuid.uuid4().hex[:8]}"
     try:
         await _run("gentle-browser", "open", url, "--name", tab, "--hidden")
         page = None

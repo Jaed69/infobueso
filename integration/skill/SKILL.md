@@ -1,15 +1,15 @@
 ---
-name: buscar
+name: infobueso
 description: "Trigger: search the web, investigate, research, busca, investiga, compare products, find papers, check a law, a price, a licence or current facts. The default web search: picks sources and depth per question and returns evidence with URLs."
 ---
 
-# buscar
+# infobueso
 
-Use the `buscar` tool when you have it; otherwise the command, which does the same:
+Use the `infobueso` tool when you have it; otherwise the command, which does the same:
 
 ```sh
-buscar "main question" -q "sub-question" -q "another"
-buscar --read URL "what to look for"
+infobueso "main question" -q "sub-question" -q "another"
+infobueso --read URL "what to look for"
 ```
 
 ## How to use it well

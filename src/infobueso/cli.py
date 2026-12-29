@@ -1,4 +1,4 @@
-"""Command line: `buscar "question"`."""
+"""Command line: `infobueso "question"`."""
 
 import argparse
 import asyncio
@@ -24,7 +24,7 @@ levels (--depth):
 
 def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
-        prog="buscar", description=HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
+        prog="infobueso", description=HELP, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("question", nargs="?", help="the main question or search")
     p.add_argument("-q", "--query", action="append", default=[], metavar="TEXT",
                    help="another, different sub-question (repeatable)")
@@ -115,7 +115,7 @@ def main(argv: list[str] | None = None) -> None:
     if args.read:
         text, error = asyncio.run(read_page(args.read, args.question or ""))
         if not text:
-            raise SystemExit(f"buscar: could not open {args.read}: {error}")
+            raise SystemExit(f"infobueso: could not open {args.read}: {error}")
         print(text)
         return
     if not args.question or not args.question.strip():

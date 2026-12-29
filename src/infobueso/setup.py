@@ -1,4 +1,4 @@
-"""`buscar --setup`: ask for free API keys with hidden input."""
+"""`infobueso --setup`: ask for free API keys with hidden input."""
 
 import getpass
 

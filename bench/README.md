@@ -14,8 +14,8 @@ the first tuning and run on several versions since; easy has 24 one-fact questio
 | ketch 0.22.1, Keenable, 10 results | 90% | | 100% | 0.6 s | 1,622 |
 | ketch 0.22.1, Keenable, 10 results + | 98% | 100% | | 1.9 s | 5,538 |
 | ketch 0.22.1, four engines merged + | 94% | | | 6.3 s | 4,959 |
-| buscar, no keys + | 94% | 100% | 100% (no sub-questions) | 4.1 s | 5,430 |
-| buscar, free keys + | 100% | 100% | 100% (no sub-questions) | 4.0 s | 5,334 |
+| infobueso, no keys + | 94% | 100% | 100% (no sub-questions) | 4.1 s | 5,430 |
+| infobueso, free keys + | 100% | 100% | 100% (no sub-questions) | 4.0 s | 5,334 |
 
 ketch ran without keys, one call per sub-question, one after the other. Its mode that opens pages took about 12 s a call
 and was not finished. wigolo was tried, but its installation was incomplete here, so its numbers would not be fair.
@@ -32,14 +32,14 @@ All with sub-questions; the pairs open 5 pages.
 | Octen alone (normal search) | 95% | 93% | 0.35 |
 | Keenable + Exa | 98% | 100% | 2.43 |
 | Keenable + Octen | 98% | 100% | 0.35 |
-| **Keenable + Parallel** (what `buscar` uses) | 98% | 100% | 0.35 |
+| **Keenable + Parallel** (what `infobueso` uses) | 98% | 100% | 0.35 |
 
-`buscar` automatic on the easy set: 30/30, 2.4 s, USD 0.08.
+`infobueso` automatic on the easy set: 30/30, 2.4 s, USD 0.08.
 
 ## Trap questions
 
 `traps.json`: 6 with a false premise, 6 about things that do not exist or are not public, 4 real ones. The agent had only
-`buscar`; the answers were read one by one. Opus 5.6 and Haiku 5.5 invented nothing in 16 of 16. Haiku once answered
+`infobueso`; the answers were read one by one. Opus 5.6 and Haiku 5.5 invented nothing in 16 of 16. Haiku once answered
 about the real Enterprise plan without saying that the plan asked about does not exist. Opus answered two real ones
 from memory, and said so.
 
@@ -59,8 +59,8 @@ Not worth a permanent browser.
 
 ## Limits
 
-- The sets are small: differences of one or two questions are noise. Keenable with sub-questions is close to `buscar`.
+- The sets are small: differences of one or two questions are noise. Keenable with sub-questions is close to `infobueso`.
 - Finding the fact in the text is not the same as writing a correct answer; only the 16 trap questions check answers.
-- `buscar` with keys has scored 98% and 100% on the hard set in different runs. One fact of difference is noise.
+- `infobueso` with keys has scored 98% and 100% on the hard set in different runs. One fact of difference is noise.
 - The holdout was run on several versions, so it is no longer fully unseen. Add new questions from real failures.
 - A first run was discarded: the computer went to sleep and lost the connection.

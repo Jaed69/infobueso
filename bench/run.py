@@ -18,8 +18,8 @@ from pathlib import Path
 
 warnings.filterwarnings("ignore")
 
-from buscador import core  # noqa: E402
-from buscador.store import Store  # noqa: E402
+from infobueso import core  # noqa: E402
+from infobueso.store import Store  # noqa: E402
 
 HERE = Path(__file__).parent
 ARMS = {

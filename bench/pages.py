@@ -23,9 +23,9 @@ import httpx
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE.parent / "src"))
 
-from buscador import reader  # noqa: E402
-from buscador.engines import AGENT, Context, search  # noqa: E402
-from buscador.store import Store, load_keys  # noqa: E402
+from infobueso import reader  # noqa: E402
+from infobueso.engines import AGENT, Context, search  # noqa: E402
+from infobueso.store import Store, load_keys  # noqa: E402
 
 # Topics with many script-driven pages, missing from the question sets.
 EXTRA = [

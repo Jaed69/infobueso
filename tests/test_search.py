@@ -5,15 +5,15 @@ import os
 import httpx
 import pytest
 
-from buscador import core, rank, reader, route
-from buscador.cli import main
-from buscador.engines import Context, Result, search
-from buscador.store import NAMES, Store, load_keys, save_keys
+from infobueso import core, rank, reader, route
+from infobueso.cli import main
+from infobueso.engines import Context, Result, search
+from infobueso.store import NAMES, Store, load_keys, save_keys
 
 
 @pytest.fixture(autouse=True)
 def every_program_installed(monkeypatch):
-    monkeypatch.setattr("buscador.engines.shutil.which", lambda name: f"/bin/{name}")
+    monkeypatch.setattr("infobueso.engines.shutil.which", lambda name: f"/bin/{name}")
 
 
 @pytest.mark.parametrize("question, topic", [
@@ -273,7 +273,7 @@ def test_engines_without_key_are_not_tried_as_replacement(tmp_path):
 def test_the_saved_octen_key_is_loaded(tmp_path, monkeypatch):
     path = tmp_path / "keys.json"
     path.write_text('{"octen": "k"}')
-    monkeypatch.setenv("BUSCADOR_KEYS", str(path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(path))
     for name in ("KEENABLE", "EXA", "PARALLEL", "OCTEN"):
         monkeypatch.delenv(f"{name}_API_KEY", raising=False)
     assert load_keys() == {"octen": "k"}
@@ -282,7 +282,7 @@ def test_the_saved_octen_key_is_loaded(tmp_path, monkeypatch):
 def test_the_saved_parallel_key_is_loaded(tmp_path, monkeypatch):
     path = tmp_path / "keys.json"
     path.write_text('{"parallel": "k"}')
-    monkeypatch.setenv("BUSCADOR_KEYS", str(path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(path))
     for name in ("KEENABLE", "EXA", "PARALLEL"):
         monkeypatch.delenv(f"{name}_API_KEY", raising=False)
     assert load_keys() == {"parallel": "k"}
@@ -330,7 +330,7 @@ def test_repeated_search_comes_from_the_cache_without_cost(tmp_path, monkeypatch
         count.append(query)
         return [Result("https://a.com", "A")], 0.007
 
-    monkeypatch.setitem(__import__("buscador.engines").engines.ENGINES, "exa", engine)
+    monkeypatch.setitem(__import__("infobueso.engines").engines.ENGINES, "exa", engine)
     store = Store(tmp_path / "t.db")
     context = type("C", (), {"store": store})()
     first = asyncio.run(search(context, "exa", "Hola  mundo"))
@@ -346,8 +346,8 @@ def test_pages_on_this_computer_or_network_are_refused(url):
 
 
 def test_plan_shows_the_decision_without_searching(tmp_path, monkeypatch, capsys):
-    monkeypatch.setenv("BUSCADOR_HOME", str(tmp_path))
-    monkeypatch.setenv("BUSCADOR_KEYS", str(tmp_path / "none.json"))
+    monkeypatch.setenv("INFOBUESO_HOME", str(tmp_path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(tmp_path / "none.json"))
     monkeypatch.delenv("EXA_API_KEY", raising=False)
     monkeypatch.delenv("PARALLEL_API_KEY", raising=False)
     main(["--plan", "SQLMesh vs dbt license"])
@@ -364,8 +364,8 @@ def test_unknown_engine_is_rejected(capsys):
 @pytest.mark.parametrize("key, engines", [("k", "keenable, parallel"), ("", "keenable, exa")])
 def test_plan_shows_the_engines_that_will_run(tmp_path, monkeypatch, capsys, key, engines):
     monkeypatch.setenv("EXA_API_KEY", "k")
-    monkeypatch.setenv("BUSCADOR_HOME", str(tmp_path))
-    monkeypatch.setenv("BUSCADOR_KEYS", str(tmp_path / "none.json"))
+    monkeypatch.setenv("INFOBUESO_HOME", str(tmp_path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(tmp_path / "none.json"))
     monkeypatch.setenv("PARALLEL_API_KEY", key)
     main(["--plan", "--depth", "1", "Zulip"])
     assert f"sources: {engines} ·" in capsys.readouterr().out
@@ -391,14 +391,14 @@ def test_openalex_sends_its_key_only_when_there_is_one(tmp_path, keys, sent):
 def test_the_saved_openalex_key_is_loaded(tmp_path, monkeypatch):
     path = tmp_path / "keys.json"
     path.write_text('{"openalex": "k"}')
-    monkeypatch.setenv("BUSCADOR_KEYS", str(path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(path))
     for name in ("KEENABLE", "EXA", "PARALLEL", "OCTEN", "OPENALEX"):
         monkeypatch.delenv(f"{name}_API_KEY", raising=False)
     assert load_keys() == {"openalex": "k"}
 
 
 def test_without_keys_or_programs_it_uses_only_what_works(tmp_path, monkeypatch):
-    monkeypatch.setattr("buscador.engines.shutil.which", lambda name: None)
+    monkeypatch.setattr("infobueso.engines.shutil.which", lambda name: None)
     calls, good = [], ([hit("https://k.com", "compare bakery opening hours github")], "")
     report = asyncio.run(core.run(
         "compare bakery opening hours", topic="local", store=Store(tmp_path / "z.db"), keys={}, pages=0,
@@ -409,7 +409,7 @@ def test_without_keys_or_programs_it_uses_only_what_works(tmp_path, monkeypatch)
 
 def test_setup_saves_keys_privately_and_never_shows_them(tmp_path, monkeypatch, capsys):
     path = tmp_path / "new" / "keys.json"
-    monkeypatch.setenv("BUSCADOR_KEYS", str(path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(path))
     for name in NAMES:
         monkeypatch.delenv(f"{name.upper()}_API_KEY", raising=False)
     answers = iter(["first-key", "", "has space", "", ""])
@@ -426,7 +426,7 @@ def test_setup_saves_keys_privately_and_never_shows_them(tmp_path, monkeypatch, 
 
 
 def test_own_keys_win_over_the_shared_file(tmp_path, monkeypatch):
-    monkeypatch.delenv("BUSCADOR_KEYS", raising=False)
+    monkeypatch.delenv("INFOBUESO_KEYS", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
@@ -443,7 +443,7 @@ def test_own_keys_win_over_the_shared_file(tmp_path, monkeypatch):
 def test_a_key_file_in_the_older_format_still_works(tmp_path, monkeypatch):
     path = tmp_path / "keys.json"
     path.write_text('{"exaApiKey": "e", "customSearchProviders": {"octen": {"apiKey": "o"}}}')
-    monkeypatch.setenv("BUSCADOR_KEYS", str(path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(path))
     for name in NAMES:
         monkeypatch.delenv(f"{name.upper()}_API_KEY", raising=False)
     assert load_keys() == {"exa": "e", "octen": "o"}
@@ -452,7 +452,7 @@ def test_a_key_file_in_the_older_format_still_works(tmp_path, monkeypatch):
 def test_saving_never_replaces_a_damaged_key_file(tmp_path, monkeypatch):
     path = tmp_path / "keys.json"
     path.write_text('{"exa": "e",}')
-    monkeypatch.setenv("BUSCADOR_KEYS", str(path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(path))
     with pytest.raises(SystemExit) as stop:
         save_keys({"parallel": "p"})
     assert str(path) in str(stop.value)
@@ -460,8 +460,28 @@ def test_saving_never_replaces_a_damaged_key_file(tmp_path, monkeypatch):
 
 
 def test_a_page_that_does_not_open_ends_with_an_error(tmp_path, monkeypatch):
-    monkeypatch.setenv("BUSCADOR_HOME", str(tmp_path))
-    monkeypatch.setenv("BUSCADOR_KEYS", str(tmp_path / "none.json"))
+    monkeypatch.setenv("INFOBUESO_HOME", str(tmp_path))
+    monkeypatch.setenv("INFOBUESO_KEYS", str(tmp_path / "none.json"))
     with pytest.raises(SystemExit) as stop:
         main(["--read", "http://127.0.0.1/", "a question"])
-    assert str(stop.value) == "buscar: could not open http://127.0.0.1/: address not allowed"
+    assert str(stop.value) == "infobueso: could not open http://127.0.0.1/: address not allowed"
+
+
+def test_the_ledger_and_keys_survive_the_change_of_name(tmp_path, monkeypatch):
+    for name in ("INFOBUESO_HOME", "BUSCADOR_HOME", "INFOBUESO_KEYS", "BUSCADOR_KEYS"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "config"))
+    old = tmp_path / ".local" / "share" / "buscador"
+    old.mkdir(parents=True)
+    before = Store(old / "buscador.db")
+    before.log("octen", True, 1, 4.5)
+    before.db.close()
+    assert Store().total_usd("octen") == 4.5
+    Store().log("octen", True, 1, 0.5)
+    assert Store().total_usd("octen") == 5.0  # copied once, not every time
+    keys = tmp_path / "config" / "buscador" / "keys.json"
+    keys.parent.mkdir(parents=True)
+    keys.write_text('{"exa": "e"}')
+    assert load_keys()["exa"] == "e"
