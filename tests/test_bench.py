@@ -159,7 +159,7 @@ def test_ketch_gets_a_clean_home_and_only_the_shared_key(bench, monkeypatch):
     public.main(["ketch", "--n", "1"])
     row = bench.rows("ketch")["a"]
     argv, home, keys = json.loads(row["evidence"])
-    assert argv == ["search", "first?", "--backend", "keenable", "--limit", "10"]
+    assert argv == ["search", "--backend", "keenable", "--limit", "10", "--", "first?"]
     assert home != str(Path.home()) and not Path(home).exists() and keys == ["KETCH_KEENABLE_API_KEY"]
     assert row["used"] == ["keenable"] and row["usd"] == 0 and row["problems"] == []
 

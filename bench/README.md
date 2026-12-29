@@ -1,13 +1,54 @@
-# Measurements (2026-12-28)
+# Measurements (2026-12-29)
 
-A fact counts when it appears in the text the agent would receive. No model judges anything, except the final answers of the
-first section.
-Times are for this computer and connection; `USD/100` is per 100 questions at list price.
+A fact counts when it appears in the text the agent would receive; final answers are written and graded by Haiku 5.5.
+Times are for this computer and connection; `USD/100` is per 100 questions at list price. p is an exact paired sign test.
 
-## 200 unseen public questions, version 0.4 (2026-12-28)
+## Version 0.5 against ketch and wigolo, unseen questions (2026-12-29)
+
+`public.py --set unseen`: 120 from SimpleQA Verified and 80 from FRAMES, as they are, one search each.
+
+| Strategy | Found | SimpleQA | FRAMES | Correct | Wrong | Median | p95 | Tokens | USD/100 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| **infobueso** | 78% | 88% | 62% | 74% | 3% | 0.7 s | 2.1 s | 2,375 | 0.27 |
+| infobueso, no keys | 77% | 89% | 59% | | | 0.7 s | 2.0 s | 2,227 | 0 |
+| ketch 0.22.1, Keenable, 10 results | 76% | 89% | 56% | 72% | 4% | 0.6 s | 0.7 s | 1,344 | 0 |
+| wigolo 0.4.0, deep, 10 results | 44% | 65% | 12% | 43% | 4% | 9.9 s | 12.1 s | 1,315 | 0 |
+
+infobueso against ketch: found 6 to 2 (p = 0.29), correct 11 to 6 (p = 0.33). **A tie.** The advantage published for
+version 0.4 (8 to 0) did not repeat the next day; ketch against itself on two days differs in 15 graded answers.
+
+`--split`: the 80 FRAMES questions with the same 2-4 sub-questions for both, written by Haiku without seeing results.
+
+| Strategy | Found | Correct | Wrong | Median | p95 | Tokens |
+| --- | --- | --- | --- | --- | --- | --- |
+| **infobueso** | 65% | 41% | 10% | 0.7 s | 2.5 s | 4,206 |
+| infobueso, no keys | 65% | | | 0.7 s | 0.9 s | 4,202 |
+| ketch, one call per sub-question at the same time | 65% | 41% | 6% | 0.7 s | 0.8 s | 6,384 |
+
+How it was kept fair:
+
+- ketch used the same Keenable key and up to 10 results. Without the key Keenable refused 243 of its calls, and that run
+  was discarded. Its other backends were not measured here.
+- wigolo ran as a warm server with its browser, reranker and embeddings installed; npm had blocked the build of its
+  database, which was repaired first. Bing and DuckDuckGo refused many of its requests: in balanced mode 179 of 200 came
+  back empty, so that mode is not reported. Deep mode went one question at a time, and the empty ones were repeated twice
+  with 30 s between them; 35 stayed empty. It says more about this connection than about its ranking.
+- The settings were chosen on `public.json`. The unseen set had been run on version 0.4, but no setting came from it.
+
+What made it faster, measured on `public.json`:
+
+| Change | Before | After |
+| --- | --- | --- |
+| Normal question: other engines at the same time, 20 results with their full text, no pages | 80%, 2.8 s | 82%, 1.2 s |
+| Sub-questions: one engine, 25 results with their full text, no pages | 52%, 3.3 s | 69%, 0.7 s |
+| Paper indexes are not waited for longer than 2.5 s once the web answered | p95 20 s, hard set | p95 6 s |
+
+The second row was a real defect: with sub-questions ketch found 68% against 52%. Two engines that agree on the same
+pages pushed out the only page with the fact. After the changes, with sub-questions, hard 14/14 and holdout 8/8 at 0.7 s.
+
+## The same 200 questions, version 0.4 (2026-12-28)
 
 `public.py --set unseen`: 120 from SimpleQA Verified and 80 from FRAMES, asked as they are, without sub-questions.
-`Found` means that the reference answer appears in the text; p is an exact paired sign test.
 
 | Strategy | Found | SimpleQA | FRAMES | Median | p95 | Tokens | USD/100 |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -89,7 +130,7 @@ Not worth a permanent browser.
 
 - Parallel is second to Keenable: the same facts as Exa at a seventh of the price.
 - Sub-questions are the cheapest improvement: +8 points for Keenable at no cost and no extra time.
-- Ten pages found nothing that six did not (98% both), so more depth means another round, not more pages.
+- Opening pages added almost nothing to the text the engines already quote (0.5); before that, ten pages found nothing that six did not (98% both), so more depth means another round, not more pages.
 - Keyless Parallel answered well until it started returning HTTP 429; it is a reserve, like DuckDuckGo.
 - Topic indexes (OpenAlex) displaced a correct web result when weighted equally; they now weigh 0.6.
 

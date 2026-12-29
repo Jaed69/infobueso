@@ -45,7 +45,7 @@ export default function (pi: any) {
 	pi.registerTool({
 		name: "infobueso",
 		label: "Infobueso",
-		description: "Web search that picks sources and depth by itself: combines search engines, papers, GitHub or Google as needed, opens the best pages and returns ranked evidence with URLs.",
+		description: "Web search that picks sources and depth by itself: combines search engines, papers, GitHub or Google as needed and returns ranked evidence with URLs.",
 		promptSnippet: "infobueso: Default web search; picks sources and depth per question",
 		promptGuidelines: [
 			"Use infobueso as the default for web research; use web_search or fetch_content only when infobueso fails or cannot do it (video, a named provider).",

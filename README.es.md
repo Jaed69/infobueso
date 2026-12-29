@@ -33,7 +33,7 @@ En cualquier otro programa que use MCP:
 
 ```sh
 infobueso "licencia de Meltano"                                    # un dato: 1 buscador
-infobueso "comparar A y B" -q "licencia de A" -q "licencia de B"   # varios datos: 2 buscadores y abre páginas
+infobueso "comparar A y B" -q "licencia de A" -q "licencia de B"   # varios datos: los busca a la vez
 infobueso --read URL "qué buscar"                                  # solo lo importante de una página o PDF
 infobueso --verify "lo que se afirma" URL                          # ¿la página dice eso?
 infobueso --usage                                                  # búsquedas y gasto del mes
@@ -45,16 +45,19 @@ con `-q`.
 
 ## Qué tan bueno es
 
-200 preguntas públicas que nunca se usaron para ajustarlo, tal cual, sin subpreguntas (2026-12-28):
+Preguntas públicas que nunca se usaron para ajustarlo (2026-12-29, todo en la misma computadora):
 
-| | Encuentra el dato | Respuesta final correcta | Tiempo habitual |
+| 200 preguntas, una búsqueda cada una | Encuentra el dato | Respuesta final correcta | Tiempo habitual |
 | --- | --- | --- | --- |
-| [ketch](https://github.com/1broseidon/ketch) 0.22.1 | 74% | 70% | 0,6 s |
-| `infobueso` sin claves | 78% | no medida | 2,3 s |
-| `infobueso` con claves gratis | 78% | 74% | 2,2 s |
+| `infobueso` con claves gratis | 78% | 74% | 0,7 s |
+| `infobueso` sin claves | 77% | no medida | 0,7 s |
+| [ketch](https://github.com/1broseidon/ketch) 0.22.1 con Keenable | 76% | 72% | 0,6 s |
+| [wigolo](https://github.com/KnockOutEZ/wigolo) 0.4.0, modo profundo | 44% | 43% | 9,9 s |
 
-Encuentra más datos que ketch (8 preguntas a 0, p = 0,008). La diferencia en respuestas finales (15 a 7, p = 0,13)
-todavía puede ser casualidad. En preguntas de un solo dato empatan, y ketch es más rápido.
+Con ketch es un **empate**: esas diferencias pueden ser casualidad. En 80 preguntas de varios datos, con las mismas
+subpreguntas, los dos encuentran 65%, pero `infobueso` le da a tu agente un tercio menos de texto para leer. Wigolo no
+usa ninguna empresa de búsqueda: lee Bing y DuckDuckGo, que aquí le rechazaron muchas consultas. Desde otra conexión
+puede rendir bastante mejor.
 
 ## Costo y privacidad
 

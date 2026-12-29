@@ -35,7 +35,7 @@ There is also a [skill](integration/skill/SKILL.md) and a [Gentle Shell tool](in
 
 ```sh
 infobueso "Meltano license"                                  # one fact: 1 engine
-infobueso "compare A and B" -q "A license" -q "B license"    # several facts: 2 engines, pages opened
+infobueso "compare A and B" -q "A license" -q "B license"    # several facts: searched at the same time
 infobueso --read URL "what to look for"                      # only the parts of a page or PDF that matter
 infobueso --verify "claim" URL                               # does the page say so? shows the passage
 infobueso --plan "question"                                  # what it would do, without searching
@@ -55,9 +55,11 @@ Plain rules read the question; the agent can override them.
 | Depth | When | Engines | Pages opened |
 | --- | --- | --- | --- |
 | 0 | one fact | Keenable | 0 |
-| 1 | normal | Keenable, and Parallel unless the best result already covers the question | 0 or 2 |
-| 2 | comparison or several facts | both, with every sub-question | 5 |
-| 3 | one round of deep research | both, more results | 8 |
+| 1 | normal | Keenable; if its best result does not cover the question, Parallel and Exa at the same time | 0 |
+| 2 | several sub-questions | Keenable, all of them at the same time | 0 |
+| 3 | `--depth 3`, one round of deep research | Keenable + Parallel, more results | 8 |
+
+Without opening pages the agent gets the text that each engine quotes. `--read URL` or `--pages N` opens them.
 
 | Topic | Adds |
 | --- | --- |
@@ -77,24 +79,27 @@ USD 4.50 in total. They count only what this tool spends, and free offers change
 
 ## Is it for you?
 
-200 public questions (120 from SimpleQA Verified, 80 from FRAMES) never used to tune it, asked as they are, without
-sub-questions, on 2026-12-28:
+Questions from SimpleQA Verified and FRAMES never used to tune it, on 2026-12-29, all on the same computer:
 
-| | Fact found | Correct final answer | Median time | 95% under | USD/100 |
-| --- | --- | --- | --- | --- | --- |
-| Keenable alone | 74% | | 0.6 s | 0.8 s | 0 |
-| [ketch](https://github.com/1broseidon/ketch) 0.22.1 | 74% | 70% | 0.6 s | 0.7 s | 0 |
-| `infobueso`, no keys | 78% | | 2.3 s | 6.4 s | 0 |
-| `infobueso`, free keys | 78% | 74% | 2.2 s | 5.4 s | 0.26, inside the free quotas |
+| 200 questions, one search each | Fact found | Correct final answer | Median time | 95% under |
+| --- | --- | --- | --- | --- |
+| `infobueso`, free keys | 78% | 74% | 0.7 s | 2.1 s |
+| `infobueso`, no keys | 77% | | 0.7 s | 2.0 s |
+| [ketch](https://github.com/1broseidon/ketch) 0.22.1 with Keenable | 76% | 72% | 0.6 s | 0.7 s |
+| [wigolo](https://github.com/KnockOutEZ/wigolo) 0.4.0, deep mode | 44% | 43% | 9.9 s | 12.1 s |
 
-- **It finds more than ketch**: 8 questions only `infobueso` found, none only ketch did (p = 0.008).
-- **Better final answers are not proven**: 15 against 7 (p = 0.13), written and graded by a small model.
-- The gain is in questions that need several facts (FRAMES: 62% against 52%). On single facts both find 89%, and ketch is
-  faster.
-- With good sub-questions from the agent, all of them come close to each other: 95-100% on two small sets.
+| 80 questions that need several facts, same sub-questions for both | Fact found | Correct final answer | Median time | Text to read |
+| --- | --- | --- | --- | --- |
+| `infobueso` | 65% | 41% | 0.7 s | 4,206 tokens |
+| ketch with Keenable | 65% | 41% | 0.7 s | 6,384 tokens |
 
-Choose `infobueso` if you want automatic depth, papers and official sources by topic, spending caps, or questions in
-Spanish. Choose [ketch](https://github.com/1broseidon/ketch) for a single fast binary with crawling and code search, or
+- **Quality is a tie with ketch**: the differences above are within chance. `infobueso` gives a third less text to read
+  for several facts; ketch is a little faster and more even.
+- **wigolo needs no search company**, so it reads public search pages. They refused many of its requests here, also after
+  two slow retries. From another connection it may do much better.
+
+Choose `infobueso` if you want automatic depth, papers and official sources by topic, citation checks, spending caps,
+or questions in Spanish. Choose [ketch](https://github.com/1broseidon/ketch) for a single fast binary with crawling and code search, or
 [wigolo](https://github.com/KnockOutEZ/wigolo) for a local engine that needs no search company.
 How it was measured, and what did not work: [bench/README.md](bench/README.md).
 

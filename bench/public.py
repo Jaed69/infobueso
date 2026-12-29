@@ -173,7 +173,7 @@ async def _ketch(question: str) -> dict:
             env["KETCH_KEENABLE_API_KEY"] = key
         started = time.monotonic()
         process = await asyncio.create_subprocess_exec(
-            os.environ["KETCH"], "search", question, "--backend", "keenable", "--limit", "10",
+            os.environ["KETCH"], "search", "--backend", "keenable", "--limit", "10", "--", question,
             env=env | {"HOME": home}, stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
         problem, output = "", b""
@@ -322,7 +322,7 @@ async def split(questions: list[dict], path: Path) -> None:
             reply, _, _ = await grade.ask(
                 "Write 2 to 4 web searches that together find the facts needed to answer the question. Each one looks for"
                 " a different fact and makes sense alone. One per line, nothing else.\n\nQuestion: " + item["q"])
-        lines = [re.sub(r"^\W*\d*[.)]?\s*", "", line).strip() for line in reply.splitlines()]
+        lines = [re.sub(r"^\s*(?:[-*•]|\d{1,2}[.)])\s+", "", line).strip() for line in reply.splitlines()]
         saved[item["id"]] = [line for line in lines if line][:4]
         path.write_text(json.dumps(saved, ensure_ascii=False, indent=1), encoding="utf-8")
 

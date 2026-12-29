@@ -1,6 +1,6 @@
 [project]
 name = "infobueso"
-version = "0.4.1"
+version = "0.5.0"
 description = "Web search for AI agents that picks its own sources and depth, inside free tiers"
 readme = "README.md"
 license = "MIT"

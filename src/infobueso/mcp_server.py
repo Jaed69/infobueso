@@ -30,7 +30,7 @@ async def infobueso(
         description="Adds papers, GitHub or official-source ranking when they fit")] = "auto",
     since: Annotated[str, Field(description="day, week, month, year or YYYY-MM-DD")] = "",
 ) -> str:
-    """Web search that picks sources and depth by itself, opens the best pages and returns ranked evidence with URLs."""
+    """Web search that picks sources and depth by itself and returns ranked evidence with URLs."""
     report = await run(question, queries, None if depth == "auto" else int(depth),
                        None if topic == "auto" else topic, since)
     return _cut(render(report))

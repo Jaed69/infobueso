@@ -19,7 +19,8 @@ infobueso --verify "claim" URL [URL ...]
 2. Does the answer need several facts? Pass 2-4 **different** sub-questions, not paraphrases. This is what improves results most.
 3. Something still missing? Name the missing fact and search only that. Do not repeat the same search with more depth.
 4. Deep research: `--depth 3`, then up to 4 more rounds on named gaps. Stop when a round adds nothing new.
-5. A page that does not open, local places or live prices: use a browser yourself if you have one.
+5. It returns the text the engines quote. To see a whole page, use `--read URL "what to look for"`.
+6. A page that does not open, local places or live prices: use a browser yourself if you have one.
 
 ## Rules
 
