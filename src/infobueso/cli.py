@@ -35,6 +35,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--pages", type=int, metavar="N", help="how many pages to open")
     p.add_argument("--read", metavar="URL", help="open one page and return what answers the question")
     p.add_argument("--plan", action="store_true", help="show what it would do, without searching")
+    p.add_argument("--verify", nargs="+", metavar="TEXT",
+                   help='check that pages say a claim: --verify "claim" URL [URL ...], at most 5; exit 0 when one '
+                        "supports it and none disagree, else 1. It checks the text, not whether the claim is true")
     p.add_argument("--usage", action="store_true", help="searches and cost this month")
     p.add_argument("--setup", action="store_true", help="save free API keys (optional; input is hidden)")
     p.add_argument("--doctor", action="store_true", help="try every source and say how to fix what fails")
@@ -87,6 +90,21 @@ async def read_page(url: str, question: str) -> tuple[str, str]:
     return rank.passages(question, text, 9000) if question else text[:20000], error
 
 
+def verify_claim(p: argparse.ArgumentParser, args: argparse.Namespace) -> None:
+    from .verify import MAX_URLS, verify
+
+    claim, *urls = args.verify
+    if args.question or args.query or args.read or args.plan:
+        p.error("--verify cannot be combined with a search")
+    if not claim.strip() or not 1 <= len(urls) <= MAX_URLS:
+        p.error(f"--verify needs a claim and 1 to {MAX_URLS} URLs")
+    if wrong := [url for url in urls if not url.startswith(("http://", "https://"))]:
+        p.error(f"not a web address: {wrong[0]}")
+    text, code = asyncio.run(verify(claim, urls))
+    print(text)
+    sys.exit(code)
+
+
 def main(argv: list[str] | None = None) -> None:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # Windows consoles choke on web text
@@ -112,6 +130,8 @@ def main(argv: list[str] | None = None) -> None:
         for engine, calls, ok, seconds, usd in Store().month_summary():
             print(f"{engine:11} {calls:5} searches  {ok}/{calls} ok  {seconds:5.1f} s  USD {usd:.2f}")
         return
+    if args.verify is not None:
+        verify_claim(p, args)
     if args.read:
         text, error = asyncio.run(read_page(args.read, args.question or ""))
         if not text:

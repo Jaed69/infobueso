@@ -15,12 +15,19 @@ def test_a_real_client_sees_the_tools_and_gets_errors_as_text(tmp_path):
         async with Client(stdio_client(server)) as client:
             tools = await client.list_tools()
             answer = await client.call_tool("infobueso_read", {"url": "http://127.0.0.1/secret"})
-            return tools.tools, answer.content[0].text
+            checked = await client.call_tool(
+                "infobueso_verify", {"claim": "Zephyr is free", "urls": ["http://127.0.0.1/secret"]})
+            many = await client.call_tool(
+                "infobueso_verify", {"claim": "Zephyr is free", "urls": ["http://127.0.0.1/"] * 6})
+            return tools.tools, answer.content[0].text, checked.content[0].text, many.is_error
 
-    tools, text = asyncio.run(go())
-    assert [tool.name for tool in tools] == ["infobueso", "infobueso_read"]
+    tools, text, checked, too_many = asyncio.run(go())
+    assert [tool.name for tool in tools] == ["infobueso", "infobueso_read", "infobueso_verify"]
     assert tools[0].input_schema["required"] == ["question"]
+    assert tools[2].input_schema["required"] == ["claim", "urls"]
     assert text == "Could not open http://127.0.0.1/secret: address not allowed"
+    assert "[1] unreadable: http://127.0.0.1/secret\n    Reason: address not allowed" in checked
+    assert too_many
 
 
 def test_doctor_says_what_works_and_how_to_fix_the_rest(tmp_path, monkeypatch):
