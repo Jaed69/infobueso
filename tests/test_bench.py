@@ -143,6 +143,8 @@ def test_no_connection_stops_and_resumes(bench):
 
 
 def script(path: Path, body: str) -> str:
+    if sys.platform == "win32":
+        pytest.skip("Windows does not run a script by its first line")
     path.write_text(f"#!{sys.executable}\n{body}", encoding="utf-8")
     path.chmod(0o755)
     return str(path)

@@ -45,7 +45,8 @@ def normalise(text: str, dates: bool = False) -> str:
     if dates:
         for pattern in DATES:
             text = pattern.sub(_numeric_date, text)
-    return f" {' '.join(re.findall(r'[0-9]+(?:[.][0-9]+)+|[^\W_]+', text))} "
+    words = re.findall(r"[0-9]+(?:[.][0-9]+)+|[^\W_]+", text)
+    return f" {' '.join(words)} "
 
 
 def found(answer: str, text: str) -> bool:

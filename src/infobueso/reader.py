@@ -13,6 +13,7 @@ import httpx
 import trafilatura
 from pypdf import PdfReader
 
+from .engines import AGENT
 from .store import DAY
 
 logging.getLogger("pypdf").setLevel(logging.CRITICAL)
@@ -58,8 +59,10 @@ async def _download(http: httpx.AsyncClient, url: str) -> tuple[bytes, str, str]
     for _ in range(6):
         if not await is_public(url):
             raise ValueError("address not allowed")
+        # Wikimedia asks programs to say who they are, and refuses them when they look like a browser.
+        wiki = re.search(r"(^|\.)(wikipedia|wikimedia|wikidata)\.org$", urlsplit(url).hostname or "")
         async with http.stream(
-            "GET", url, headers={"User-Agent": BROWSER_AGENT, "Accept-Language": "es,en;q=0.8"},
+            "GET", url, headers={"User-Agent": AGENT if wiki else BROWSER_AGENT, "Accept-Language": "es,en;q=0.8"},
             follow_redirects=False,
         ) as response:
             if response.is_redirect:

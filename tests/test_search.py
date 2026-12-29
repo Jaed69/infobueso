@@ -523,3 +523,24 @@ def test_the_ledger_and_keys_survive_the_change_of_name(tmp_path, monkeypatch):
     keys.parent.mkdir(parents=True)
     keys.write_text('{"exa": "e"}')
     assert load_keys()["exa"] == "e"
+
+
+@pytest.mark.parametrize("url, honest", [
+    ("https://en.wikipedia.org/wiki/Lima", True), ("https://notwikipedia.org/a", False), ("https://example.com/a", False)])
+def test_wikimedia_is_told_who_reads(monkeypatch, url, honest):
+    seen = []
+
+    async def public(_):
+        return True
+
+    def reply(request):
+        seen.append(request.headers["user-agent"])
+        return httpx.Response(200, text="text")
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as http:
+            await reader._download(http, url)
+
+    monkeypatch.setattr(reader, "is_public", public)
+    asyncio.run(go())
+    assert seen[0].startswith("infobueso" if honest else "Mozilla")
