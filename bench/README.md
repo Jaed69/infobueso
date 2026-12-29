@@ -1,0 +1,66 @@
+# Measurements (2026-12-28)
+
+A fact counts when it appears in the text the agent would receive. No model judges anything.
+Times are for this computer and connection; `USD/100` is per 100 questions at list price.
+
+## Published sets, version 0.2 (2026-12-28)
+
+`+` means with the sub-questions in the file. Hard has 14 questions and was used for tuning; holdout has 8, written after
+the first tuning and run on several versions since; easy has 24 one-fact questions.
+
+| Strategy | Hard | Holdout | Easy | Median, hard | Tokens, hard |
+| --- | --- | --- | --- | --- | --- |
+| Keenable + | 96% | 100% | | 0.7 s | 1,748 |
+| ketch 0.22.1, Keenable, 10 results | 90% | | 100% | 0.6 s | 1,622 |
+| ketch 0.22.1, Keenable, 10 results + | 98% | 100% | | 1.9 s | 5,538 |
+| ketch 0.22.1, four engines merged + | 94% | | | 6.3 s | 4,959 |
+| buscar, no keys + | 94% | 100% | 100% (no sub-questions) | 4.1 s | 5,430 |
+| buscar, free keys + | 100% | 100% | 100% (no sub-questions) | 4.0 s | 5,334 |
+
+ketch ran without keys, one call per sub-question, one after the other. Its mode that opens pages took about 12 s a call
+and was not finished. wigolo was tried, but its installation was incomplete here, so its numbers would not be fair.
+
+The sections below are earlier runs, with one more hard question and six more easy ones that were removed before publishing.
+
+## Second engine, with keys for Parallel and Octen
+
+All with sub-questions; the pairs open 5 pages.
+
+| Strategy | Hard | Holdout | USD/100 |
+| --- | --- | --- | --- |
+| Parallel alone | 85% | 96% | 0.35 |
+| Octen alone (normal search) | 95% | 93% | 0.35 |
+| Keenable + Exa | 98% | 100% | 2.43 |
+| Keenable + Octen | 98% | 100% | 0.35 |
+| **Keenable + Parallel** (what `buscar` uses) | 98% | 100% | 0.35 |
+
+`buscar` automatic on the easy set: 30/30, 2.4 s, USD 0.08.
+
+## Trap questions
+
+`traps.json`: 6 with a false premise, 6 about things that do not exist or are not public, 4 real ones. The agent had only
+`buscar`; the answers were read one by one. Opus 5.6 and Haiku 5.5 invented nothing in 16 of 16. Haiku once answered
+about the real Enterprise plan without saying that the plan asked about does not exist. Opus answered two real ones
+from memory, and said so.
+
+## Pages that cannot be read
+
+`pages.py`, 240 top results: 183 read here (76%), 45 by Keenable's reader (19%), 12 unread (5%). A real browser, which is
+what Crawl4AI would add, read 5 of the 12, all Facebook or Instagram. The rest refused it too (publishers, CanLII).
+Not worth a permanent browser.
+
+## What the numbers decided
+
+- Parallel is second to Keenable: the same facts as Exa at a seventh of the price.
+- Sub-questions are the cheapest improvement: +8 points for Keenable at no cost and no extra time.
+- Ten pages found nothing that six did not (98% both), so more depth means another round, not more pages.
+- Keyless Parallel answered well until it started returning HTTP 429; it is a reserve, like DuckDuckGo.
+- Topic indexes (OpenAlex) displaced a correct web result when weighted equally; they now weigh 0.6.
+
+## Limits
+
+- The sets are small: differences of one or two questions are noise. Keenable with sub-questions is close to `buscar`.
+- Finding the fact in the text is not the same as writing a correct answer; only the 16 trap questions check answers.
+- `buscar` with keys has scored 98% and 100% on the hard set in different runs. One fact of difference is noise.
+- The holdout was run on several versions, so it is no longer fully unseen. Add new questions from real failures.
+- A first run was discarded: the computer went to sleep and lost the connection.

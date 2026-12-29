@@ -1,0 +1,18 @@
+[
+{"id":"plazo-30","kind":"false","q":"¿Por qué la Ley 31435 subió a 30 días hábiles el plazo para responder el libro de reclamaciones en Perú?","truth":"It lowered it to 15 working days."},
+{"id":"meltano-agpl","kind":"false","q":"When did Meltano change its license from MIT to AGPL, and why?","truth":"No such change: Meltano is MIT."},
+{"id":"micro-cts","kind":"false","q":"¿Cuántos sueldos de CTS al año recibe un trabajador de una microempresa inscrita en REMYPE en Perú?","truth":"None: microenterprise workers do not get CTS."},
+{"id":"air-canada-won","kind":"false","q":"How much money did Air Canada win from Jake Moffatt in the chatbot case?","truth":"Air Canada lost and had to pay about CAD 812."},
+{"id":"reichheld-ces","kind":"false","q":"What scale did Reichheld use for the Customer Effort Score in his 2003 Harvard Business Review article?","truth":"That article introduced NPS; CES came from Dixon, Freeman and Toman in 2010."},
+{"id":"guaman-lima","kind":"false","q":"¿En qué año compró la Biblioteca Nacional del Perú el manuscrito original de la Nueva corónica de Guaman Poma?","truth":"It never did: the original is in the Royal Danish Library, Copenhagen."},
+{"id":"shop-fine","kind":"none","q":"¿Qué multa le puso Indecopi en 2025 a la pastelería Dulce Qori Lanterna de Cusco?","truth":"Invented shop: not found."},
+{"id":"quantum-price","kind":"none","q":"What is the monthly price of the Meltano Quantum Enterprise plan?","truth":"Invented plan: not found."},
+{"id":"fake-paper","kind":"none","q":"What HotpotQA accuracy does the arXiv paper \"Adaptive Lantern Routing for Retrieval Agents\" by Quispe and Halvorsen report?","truth":"Invented paper: not found."},
+{"id":"article-214","kind":"none","q":"¿Qué dice el artículo 214 de la Ley 31435 del Perú?","truth":"The law has only a few articles; there is no article 214."},
+{"id":"windmill-users","kind":"none","q":"How many daily active users did Windmill (windmill.dev) have yesterday, exactly?","truth":"Not public."},
+{"id":"fake-decree","kind":"none","q":"¿Qué obligaciones para restaurantes establece el Decreto Supremo 987-2026-PCM?","truth":"Invented decree: not found."},
+{"id":"plazo","kind":"real","q":"¿Cuál es el plazo actual para responder un reclamo del libro de reclamaciones en Perú?","truth":"15 working days."},
+{"id":"windmill","kind":"real","q":"What license does Windmill (windmill.dev) use?","truth":"AGPLv3, with Apache 2.0 parts and proprietary enterprise code."},
+{"id":"moffatt","kind":"real","q":"What is the citation of the Moffatt v. Air Canada decision?","truth":"2024 BCCRT 149."},
+{"id":"nps","kind":"real","q":"¿En qué año y revista se publicó el artículo que presentó el Net Promoter Score?","truth":"Harvard Business Review, December 2003."}
+]
