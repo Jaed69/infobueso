@@ -137,9 +137,23 @@ def test_quick_question_with_weak_results_asks_another_engine_and_opens_pages(tm
 def test_failed_engine_is_replaced_and_reported(tmp_path):
     good = ([hit("https://k.com", "Ley 31435 libro reclamaciones plazo")], "")
     report, calls = ask(tmp_path, "Ley 31435 libro de reclamaciones plazo de respuesta", {
-        "keenable": good, "parallel": good})
+        "keenable": good, "parallel": good}, depth=1)
     assert [c[0] for c in calls] == ["keenable", "exa", "parallel"]
     assert report.problems == ["exa: offline"]
+
+
+def test_a_normal_question_stops_when_the_first_engine_covers_it(tmp_path):
+    question = "Ley 31435 libro de reclamaciones plazo de respuesta"
+    good = ([hit("https://k.com", "Ley 31435: plazo de respuesta del libro de reclamaciones")], "")
+    weak = ([hit("https://x.com", "Something else")], "")
+    report, calls = ask(tmp_path, question, {"keenable": good, "exa": good})
+    assert ([c[0] for c in calls], report.pages, report.enough) == (["keenable"], [], True)
+    report, calls = ask(tmp_path, question, {"keenable": weak, "exa": good})
+    assert ([c[0] for c in calls], len(report.pages), report.enough) == (["keenable", "exa"], 2, False)
+    # Whoever chooses the depth, the pages or the searches gets all of it.
+    for choice in (dict(depth=1), dict(pages=1), dict(extra=["another fact"])):
+        report, calls = ask(tmp_path, question, {"keenable": good, "exa": good}, **choice)
+        assert "exa" in [c[0] for c in calls] and report.pages
 
 
 def test_unreadable_page_is_replaced_by_the_next(tmp_path):

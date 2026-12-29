@@ -12,6 +12,9 @@ from .store import DAY, Store, load_keys
 
 # Below this share of matched words, a quick search is not trusted and one more engine is asked.
 WEAK = 0.6
+# From this share in the best result, a normal question stops at its first engine. On 200 public questions that was
+# half of them, and the second engine and the pages won as many of those as they lost.
+ENOUGH = 0.6
 SPARE_PAGES = 2
 # Extra wait for a better page once there are enough.
 GRACE = 1.5
@@ -40,6 +43,7 @@ class Report:
     problems: list[str] = field(default_factory=list)
     used: list[str] = field(default_factory=list)
     escalated: bool = False
+    enough: bool = False  # stopped at the first engine
     seconds: float = 0.0
 
 
@@ -92,9 +96,15 @@ async def run(question: str, extra: list[str] | None = None, depth: int | None =
                         covered.add(query)
             return lists
 
-        lists = await ask(plan.engines)
-        report.results = rank.fuse(lists, plan.topic, plan.level.keep)
-        if not only:
+        first = []
+        if depth is None and pages is None and not only and plan.depth == 1 and len(queries) == 1:
+            first = await ask(plan.engines[:1])
+            report.results = rank.fuse(first, plan.topic, plan.level.keep)
+            report.enough = rank.coverage(question, report.results, 1) >= ENOUGH
+        if not report.enough:
+            lists = first + await ask(plan.engines[1:] if first else plan.engines)
+            report.results = rank.fuse(lists, plan.topic, plan.level.keep)
+        if not only and not report.enough:
             tried = set(plan.engines)
             web_ok = sum(name in route.FALLBACK for name in report.used)
             weak = rank.coverage(question, report.results) < WEAK
@@ -114,14 +124,14 @@ async def run(question: str, extra: list[str] | None = None, depth: int | None =
 
         # The engine that takes the sub-questions may have failed: hand them to one that works.
         working = [name for name in route.FALLBACK if name in report.used]
-        if working and (left := [q for q in queries if q not in covered]):
+        if working and not report.enough and (left := [q for q in queries if q not in covered]):
             for query in left:
                 lists += await ask(working[:1], [query])
             report.results = rank.fuse(lists, plan.topic, plan.level.keep)
         if report.used and (left := [q for q in queries if q not in covered]):
             report.problems.append("nothing found for: " + "; ".join(left))
 
-        target = plan.level.pages if pages is None else pages
+        target = 0 if report.enough else plan.level.pages if pages is None else pages
         if report.escalated and pages is None and plan.depth == 0:
             target = 2
         if target and report.results:

@@ -16,7 +16,7 @@ HELP = """Web search that picks its own sources and depth.
 
 levels (--depth):
   0 quick        one fact: 1 engine, no pages opened
-  1 normal       2 engines and 2 pages
+  1 normal       2 engines and 2 pages, or 1 engine when its best result already covers the question
   2 comparison   2 engines with every sub-question and 5 pages
   3 deep         the same with 8 pages and more results, for one round of research
 """
@@ -51,7 +51,7 @@ def render(report) -> str:
     lines = [
         f"# {report.question}",
         f"Topic: {plan.topic} · level {plan.depth} ({route.LEVEL_NAMES[plan.depth]}: {plan.reason})"
-        f" · sources: {', '.join(report.used) or 'none'}{' (widened)' if report.escalated else ''}"
+        f" · sources: {', '.join(report.used) or 'none'}{' (widened)' if report.escalated else ' (enough, stopped early)' if report.enough else ''}"
         f" · {report.seconds:.1f} s",
     ]
     if report.problems:

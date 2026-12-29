@@ -1,9 +1,10 @@
 """Public benchmark: the evidence each arm returns and, with --answers, the answer a small model gives from it.
 
     systemd-inhibit uv run python bench/public.py infobueso keenable ketch [--n N] [--answers] [--fresh]
-    uv run python bench/public.py --build      # write public.json again
+    uv run python bench/public.py --build      # write both question files again
 
 public.json has 200 questions, chosen with seed 2026; every five are 3 SimpleQA and 2 FRAMES, so any --n is a mix.
+unseen.json (--set unseen) has another 200, seed 2027, never used to choose a setting: it checks those choices.
   120 from SimpleQA Verified by Google, 12 per topic. Licence: MIT.
       https://huggingface.co/datasets/google/simpleqa-verified
   80 from FRAMES by Google, 16 per reasoning type. Licence: Apache-2.0.
@@ -11,7 +12,8 @@ public.json has 200 questions, chosen with seed 2026; every five are 3 SimpleQA 
 Both licences allow redistribution. Questions and reference answers are copied unchanged.
 
 The ketch arm runs the program named by KETCH with an empty HOME and no *_API_KEY variables.
-Each arm keeps its own cache in results/public-ARM.db, but spending is read from and written to the real ledger,
+The `full` arm is infobueso without its early stop.
+Each arm keeps its own cache in results/SET-ARM.db, but spending is read from and written to the real ledger,
 so the spending caps hold. Running again only does what is missing.
 """
 
@@ -45,6 +47,7 @@ HERE = Path(__file__).parent
 QUESTIONS = HERE / "public.json"
 RESULTS = HERE / "results"
 CONCURRENCY = 4
+ENOUGH = core.ENOUGH
 PAID = ("exa", "parallel", "octen")
 
 SEED = 2026
@@ -73,22 +76,22 @@ def _spread(rows: list[tuple[dict, list[str]]], amount: int, rng: random.Random)
     return picked
 
 
-def build() -> None:
+def build(name: str, seed: int, skip: set[str]) -> None:
     def table(url: str, **kwargs) -> list[dict]:
         response = httpx.get(url, follow_redirects=True, timeout=60)
         response.raise_for_status()
         return list(csv.DictReader(io.StringIO(response.content.decode("utf-8")), **kwargs))
 
-    rng = random.Random(SEED)
+    rng = random.Random(seed)
     simple = _spread([
         (dict(id=f"sq-{r['original_index']}", source="simpleqa", q=r["problem"].strip(), answer=r["answer"].strip()),
-         [r["topic"]]) for r in table(SIMPLEQA)], 120, rng)
+         [r["topic"]]) for r in table(SIMPLEQA) if f"sq-{r['original_index']}" not in skip], 120, rng)
     frames = _spread([
         (dict(id=f"fr-{r['']}", source="frames", q=r["Prompt"].strip(), answer=r["Answer"].strip()),
-         [kind for kind in REASONING if kind in r["reasoning_types"]]) for r in table(FRAMES, delimiter="\t")], 80, rng)
+         [kind for kind in REASONING if kind in r["reasoning_types"]]) for r in table(FRAMES, delimiter="\t") if f"fr-{r['']}" not in skip], 80, rng)
     rows = [row for at in range(40) for row in simple[3 * at:3 * at + 3] + frames[2 * at:2 * at + 2]]
     lines = ",\n".join(json.dumps(row, ensure_ascii=False) for row in rows)
-    QUESTIONS.write_text(f"[\n{lines}\n]\n", encoding="utf-8")
+    (HERE / f"{name}.json").write_text(f"[\n{lines}\n]\n", encoding="utf-8")
 
 
 class ArmStore(Store):
@@ -131,6 +134,12 @@ async def _search(question: str, store: Store, **options) -> dict:
 
 
 async def infobueso(question: str, store: Store) -> dict:
+    core.ENOUGH = ENOUGH  # arms run one after another
+    return await _search(question, store)
+
+
+async def full(question: str, store: Store) -> dict:
+    core.ENOUGH = math.inf
     return await _search(question, store)
 
 
@@ -166,7 +175,7 @@ async def ketch(question: str, store: Store) -> dict:
                 problems=[f"ketch: {problem}"] if problem else [])
 
 
-ARMS = {"infobueso": infobueso, "keenable": keenable, "ketch": ketch}
+ARMS = {"infobueso": infobueso, "full": full, "keenable": keenable, "ketch": ketch}
 
 
 def save(path: Path, rows: dict[str, dict]) -> None:
@@ -178,12 +187,12 @@ def save(path: Path, rows: dict[str, dict]) -> None:
     os.replace(temporary, path)
 
 
-async def collect(name: str, questions: list[dict], rows: dict[str, dict], real: Store) -> None:
+async def collect(name: str, questions: list[dict], rows: dict[str, dict], real: Store, prefix: str) -> None:
     gate = asyncio.Semaphore(CONCURRENCY)
 
     async def one(item: dict) -> None:
         async with gate:
-            store = ArmStore(RESULTS / f"public-{name}.db", real)
+            store = ArmStore(RESULTS / f"{prefix}-{name}.db", real)
             try:
                 got = await ARMS[name](item["q"], store)
             finally:
@@ -193,7 +202,7 @@ async def collect(name: str, questions: list[dict], rows: dict[str, dict], real:
             id=item["id"], source=item["source"], found=grade.found(item["answer"], evidence),
             seconds=round(got["seconds"], 2), tokens=len(evidence) // 4, usd=store.usd, used=got["used"],
             problems=got["problems"], evidence=evidence)
-        save(RESULTS / f"public-{name}.json", rows)
+        save(RESULTS / f"{prefix}-{name}.json", rows)
 
     async with asyncio.TaskGroup() as group:
         for item in questions:
@@ -248,17 +257,17 @@ def report(results: dict[str, dict[str, dict]]) -> None:
                   " tokens per question")
 
 
-async def run(arms: list[str], questions: list[dict], answers: bool, fresh: bool) -> None:
+async def run(arms: list[str], questions: list[dict], answers: bool, fresh: bool, prefix: str = "public") -> None:
     RESULTS.mkdir(exist_ok=True)
     real, results, failed = Store(), {}, []
     by_id = {item["id"]: item for item in questions}
     for name in arms:
-        path = RESULTS / f"public-{name}.json"
+        path = RESULTS / f"{prefix}-{name}.json"
         if fresh:
-            for old in (path, *RESULTS.glob(f"public-{name}.db*")):
+            for old in (path, *RESULTS.glob(f"{prefix}-{name}.db*")):
                 old.unlink(missing_ok=True)
         rows = {r["id"]: r for r in json.loads(path.read_text(encoding="utf-8"))} if path.exists() else {}
-        await collect(name, questions, rows, real)
+        await collect(name, questions, rows, real, prefix)
         results[name] = {i: rows[i] for i in by_id}
         if answers:
             failed += await grade.answer(list(results[name].values()), by_id, lambda: save(path, rows))
@@ -270,13 +279,16 @@ async def run(arms: list[str], questions: list[dict], answers: bool, fresh: bool
 def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     p.add_argument("arms", nargs="*", metavar="ARM", help=", ".join(ARMS))
+    p.add_argument("--set", choices=["public", "unseen"], default="public", help="which 200 questions")
     p.add_argument("--n", type=int, help="only the first N questions")
     p.add_argument("--answers", action="store_true", help="also answer from the evidence and grade the answers")
     p.add_argument("--fresh", action="store_true", help="forget the saved rows and cache of these arms")
-    p.add_argument("--build", action="store_true", help="download the two datasets and write public.json")
+    p.add_argument("--build", action="store_true", help="download the two datasets and write both question files")
     args = p.parse_args(argv)
     if args.build:
-        build()
+        build("public", SEED, set())
+        seen = {row["id"] for row in json.loads(QUESTIONS.read_text(encoding="utf-8"))}
+        build("unseen", SEED + 1, seen)
         return
     arms = list(dict.fromkeys(args.arms))
     if not arms or set(arms) - set(ARMS):
@@ -287,9 +299,9 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("public.py: the ketch arm needs KETCH=/path/to/ketch")
     if args.answers and not shutil.which(grade.command()[0]):
         sys.exit(f"public.py: {grade.command()[0]} is not installed; set ANSWER_COMMAND")
-    questions = json.loads(QUESTIONS.read_text(encoding="utf-8"))[:args.n]
+    questions = json.loads((HERE / f"{args.set}.json").read_text(encoding="utf-8"))[:args.n]
     try:
-        asyncio.run(run(arms, questions, args.answers, args.fresh))
+        asyncio.run(run(arms, questions, args.answers, args.fresh, args.set))
     except* NoConnection:
         sys.exit("public.py: no connection. Finished questions are saved; run the same command again.")
 

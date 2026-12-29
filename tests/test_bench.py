@@ -69,8 +69,8 @@ def bench(tmp_path, monkeypatch):
         {"id": "b", "source": "frames", "q": "second?", "answer": "Zurich"},
         {"id": "c", "source": "simpleqa", "q": "third?", "answer": "15"},
     ]
-    (tmp_path / "q.json").write_text(json.dumps(questions))
-    monkeypatch.setattr(public, "QUESTIONS", tmp_path / "q.json")
+    (tmp_path / "public.json").write_text(json.dumps(questions))
+    monkeypatch.setattr(public, "HERE", tmp_path)
     monkeypatch.setattr(public, "RESULTS", tmp_path / "results")
     monkeypatch.setenv("INFOBUESO_HOME", str(tmp_path / "home"))
     monkeypatch.delenv("ANSWER_COMMAND", raising=False)
