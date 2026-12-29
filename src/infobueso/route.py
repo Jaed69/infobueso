@@ -104,6 +104,45 @@ def depth_of(question: str, queries: int = 1) -> tuple[int, str]:
     return 1, "ordinary question"
 
 
+MAX_PARTS = 5
+_AND = re.compile(r"\s*(?:,|;|\bvs\b\.?|\bversus\b|\band\b|\by\b|\be\b|\bor\b|\bo\b|&)\s*", re.I)
+_VERB = re.compile(r"^(?:please\s+)?(?:compar\w+|differences?|diferencias?|cu[aá]l(?:es)? (?:es|son)|what (?:is|are))\s+"
+                   r"(?:(?:the|los?|las?|el)\s+)?", re.I)
+_OF = re.compile(r"^(?P<what>.*?)\s*\b(?:of|between|de|entre)\s+(?P<items>.+)$", re.I)
+_VERSUS = re.compile(r"\s+(?:vs\.?|versus)\s+", re.I)
+
+
+def _items(text: str, longest: int) -> list[str]:
+    items = [re.sub(r"^(?:the|its|los?|las?|el|sus?)\s+", "", part.strip(" .?¿"), flags=re.I) for part in _AND.split(text)]
+    items = [item for item in items if item]
+    fits = 2 <= len(items) <= MAX_PARTS and all(len(item.split()) <= longest for item in items)
+    return items if fits else []
+
+
+def split(question: str) -> list[str]:
+    """One search per thing asked, when the shape of the question makes it obvious. Otherwise nothing."""
+    text = " ".join(question.split())
+    several = [part.strip(" ¿?") for part in text.split("?") if len(part.split()) >= 3]
+    if len(several) > 1:
+        names = " ".join(re.findall(r"(?<=\s)[A-ZÁÉÍÓÚÑ][\w.-]*", several[0]))  # "who owns it?" needs its subject
+        return [part if index == 0 or re.search(r"\s[A-Z]", part) else f"{names} {part}".strip()
+                for index, part in enumerate(several[:MAX_PARTS])]
+    text = text.strip(" ¿?.")
+    head, colon, rest = text.partition(": ")
+    if colon and len(head.split()) >= 2 and (items := _items(rest, 9)):  # "topic: this, that and the other"
+        subject = re.sub(r"^(?:of|between|de|entre)\s+", "", _VERB.sub("", head), flags=re.I)
+        return [f"{subject} {item}" for item in items]
+    if len(sides := _VERSUS.split(text)) > 1:  # "A vs B license"
+        first = sides[0].split()
+        last = re.match(r"\S+(?:\s+(?-i:[A-Z])\S*)*", sides[-1])[0]
+        about = re.sub(r"\b(?:compar\w+|differences?|diferencias?)\b", "", sides[-1][len(last):], flags=re.I)
+        if about.strip() and len(first) <= 4 and len(sides) <= MAX_PARTS:
+            return [" ".join(f"{name} {about}".split()) for name in [*sides[:-1], last]]
+    if _VERB.match(text) and (match := _OF.match(_VERB.sub("", text))) and (items := _items(match["items"], 5)):
+        return [f"{item} {match['what']}".strip() for item in items]  # "compare licenses of A, B and C"
+    return []
+
+
 def plan(question: str, depth: int | None = None, topic: str | None = None, queries: int = 1,
          engines: list[str] | None = None) -> Plan:
     topic = topic or topic_of(question)

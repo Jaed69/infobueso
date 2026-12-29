@@ -69,8 +69,8 @@ async def arm(name: str, questions: list, label: str) -> list[dict]:
     rows = []
     for item in questions:
         before = spent(store)
-        extra = item.get("sub") if name.endswith("+") else None
-        report = await core.run(item["q"], extra, store=store, **ARMS[name.rstrip("+")])
+        extra = item.get("sub") if name.endswith("+") else [item["q"]] if name.endswith("-") else None  # "-": never split
+        report = await core.run(item["q"], extra, store=store, **ARMS[name.rstrip("+-")])
         if not report.used and any("ConnectError" in p for p in report.problems):
             sys.exit(f"no connection at {item['id']}; the run is not valid")
         text = received(report)

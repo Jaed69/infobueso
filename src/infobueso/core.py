@@ -55,7 +55,7 @@ async def run(question: str, extra: list[str] | None = None, depth: int | None =
               store: Store | None = None, keys: dict | None = None, search=None, read=None) -> Report:
     search, read = search or sources.search, read or reader.read
     started = time.monotonic()
-    queries = list(dict.fromkeys([question, *(extra or [])]))
+    queries = list(dict.fromkeys([question, *(extra or ([] if only else route.split(question)))]))
     plan = route.plan(question, depth, topic, len(queries), only)
     report = Report(question, queries, plan)
     max_age = 600 if plan.recent or since else DAY

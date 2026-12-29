@@ -43,6 +43,30 @@ def test_depth(question, depth):
     assert route.depth_of(question)[0] == depth
 
 
+@pytest.mark.parametrize("question, parts", [
+    ("compare licenses of Airbyte, Meltano and Windmill", ["Airbyte licenses", "Meltano licenses", "Windmill licenses"]),
+    ("SQLMesh vs dbt Core license comparison", ["SQLMesh license", "dbt Core license"]),
+    ("teletrabajo en Perú: ley, reglamento y desconexión digital",
+     ["teletrabajo en Perú ley", "teletrabajo en Perú reglamento", "teletrabajo en Perú desconexión digital"]),
+    ("What is Meltano? Who owns it now?", ["What is Meltano", "Meltano Who owns it now"]),
+    # Shapes that only look like several questions
+    ("Romeo and Juliet publication date", []), ("Peru vs Chile", []), ("Meltano license", []),
+    ("Error: cannot find module foo and bar", []), ("Moffatt v. Air Canada decision, damages and total", []),
+])
+def test_split(question, parts):
+    assert route.split(question) == parts
+
+
+def test_the_question_is_split_only_when_nobody_chose_the_searches(tmp_path):
+    good = {"keenable": ([hit("https://k.com", "compare licenses of A and B")], "")}
+    _, calls = ask(tmp_path, "compare licenses of A and B", good, pages=0)
+    assert [q for name, q in calls if name == "keenable"] == ["compare licenses of A and B", "A licenses", "B licenses"]
+    _, calls = ask(tmp_path, "compare licenses of A and B", good, pages=0, extra=["mine"])
+    assert [q for name, q in calls if name == "keenable"] == ["compare licenses of A and B", "mine"]
+    _, calls = ask(tmp_path, "compare licenses of A and B", good, only=["keenable"])
+    assert [q for _, q in calls] == ["compare licenses of A and B"]
+
+
 def test_agent_choice_wins_over_rules():
     plan = route.plan("Meltano license", depth=3, topic="academic")
     assert (plan.depth, plan.topic) == (3, "academic")
