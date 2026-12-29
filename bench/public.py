@@ -12,7 +12,7 @@ unseen.json (--set unseen) has another 200, seed 2027, never used to choose a se
 Both licences allow redistribution. Questions and reference answers are copied unchanged.
 
 The ketch arm runs the program named by KETCH with an empty HOME and no *_API_KEY variables.
-The `full` arm is infobueso without its early stop.
+The `full` arm is infobueso without its early stop; `nokeys` is infobueso as it is before --setup.
 Each arm keeps its own cache in results/SET-ARM.db, but spending is read from and written to the real ledger,
 so the spending caps hold. Running again only does what is missing.
 """
@@ -40,7 +40,7 @@ warnings.filterwarnings("ignore")
 import httpx  # noqa: E402
 
 import grade  # noqa: E402
-from infobueso import core  # noqa: E402
+from infobueso import core, store as keys  # noqa: E402
 from infobueso.store import Store  # noqa: E402
 
 HERE = Path(__file__).parent
@@ -138,6 +138,12 @@ async def infobueso(question: str, store: Store) -> dict:
     return await _search(question, store)
 
 
+async def nokeys(question: str, store: Store) -> dict:
+    if keys.load_keys():
+        sys.exit("public.py: run the nokeys arm alone, with INFOBUESO_KEYS=/dev/null and no *_API_KEY variables")
+    return await infobueso(question, store)
+
+
 async def full(question: str, store: Store) -> dict:
     core.ENOUGH = math.inf
     return await _search(question, store)
@@ -175,7 +181,7 @@ async def ketch(question: str, store: Store) -> dict:
                 problems=[f"ketch: {problem}"] if problem else [])
 
 
-ARMS = {"infobueso": infobueso, "full": full, "keenable": keenable, "ketch": ketch}
+ARMS = {"infobueso": infobueso, "nokeys": nokeys, "full": full, "keenable": keenable, "ketch": ketch}
 
 
 def save(path: Path, rows: dict[str, dict]) -> None:
@@ -257,7 +263,8 @@ def report(results: dict[str, dict[str, dict]]) -> None:
                   " tokens per question")
 
 
-async def run(arms: list[str], questions: list[dict], answers: bool, fresh: bool, prefix: str = "public") -> None:
+async def run(arms: list[str], questions: list[dict], answers: bool, fresh: bool, prefix: str = "public",
+              regrade: bool = False) -> None:
     RESULTS.mkdir(exist_ok=True)
     real, results, failed = Store(), {}, []
     by_id = {item["id"]: item for item in questions}
@@ -269,6 +276,9 @@ async def run(arms: list[str], questions: list[dict], answers: bool, fresh: bool
         rows = {r["id"]: r for r in json.loads(path.read_text(encoding="utf-8"))} if path.exists() else {}
         await collect(name, questions, rows, real, prefix)
         results[name] = {i: rows[i] for i in by_id}
+        if regrade:
+            for row in results[name].values():
+                row.pop("grade", None)
         if answers:
             failed += await grade.answer(list(results[name].values()), by_id, lambda: save(path, rows))
     report(results)
@@ -282,6 +292,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--set", choices=["public", "unseen"], default="public", help="which 200 questions")
     p.add_argument("--n", type=int, help="only the first N questions")
     p.add_argument("--answers", action="store_true", help="also answer from the evidence and grade the answers")
+    p.add_argument("--regrade", action="store_true", help="with --answers: grade the saved answers again")
     p.add_argument("--fresh", action="store_true", help="forget the saved rows and cache of these arms")
     p.add_argument("--build", action="store_true", help="download the two datasets and write both question files")
     args = p.parse_args(argv)
@@ -301,7 +312,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(f"public.py: {grade.command()[0]} is not installed; set ANSWER_COMMAND")
     questions = json.loads((HERE / f"{args.set}.json").read_text(encoding="utf-8"))[:args.n]
     try:
-        asyncio.run(run(arms, questions, args.answers, args.fresh, args.set))
+        asyncio.run(run(arms, questions, args.answers, args.fresh, args.set, args.regrade))
     except* NoConnection:
         sys.exit("public.py: no connection. Finished questions are saved; run the same command again.")
 

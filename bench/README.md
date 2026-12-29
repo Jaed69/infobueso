@@ -1,7 +1,43 @@
 # Measurements (2026-12-28)
 
-A fact counts when it appears in the text the agent would receive. No model judges anything.
+A fact counts when it appears in the text the agent would receive. No model judges anything, except the final answers of the
+first section.
 Times are for this computer and connection; `USD/100` is per 100 questions at list price.
+
+## 200 unseen public questions, version 0.4 (2026-12-28)
+
+`public.py --set unseen`: 120 from SimpleQA Verified and 80 from FRAMES, asked as they are, without sub-questions.
+`Found` means that the reference answer appears in the text; p is an exact paired sign test.
+
+| Strategy | Found | SimpleQA | FRAMES | Median | p95 | Tokens | USD/100 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Keenable alone | 74% | 89% | 50% | 0.6 s | 0.8 s | 1,220 | 0 |
+| ketch 0.22.1, Keenable, 10 results | 74% | 89% | 52% | 0.6 s | 0.7 s | 1,343 | 0 |
+| infobueso without early stop | 76% | 88% | 59% | 3.0 s | 4.9 s | 2,969 | 0.35 |
+| **infobueso** | 78% | 89% | 62% | 2.2 s | 5.4 s | 2,207 | 0.26 |
+| infobueso, no keys | 78% | 90% | 59% | 2.3 s | 6.4 s | 2,115 | 0 |
+
+- infobueso against ketch: 8 only infobueso, 0 only ketch, p = 0.008. Against Keenable: 10 to 0, p = 0.002.
+  Without keys against ketch: 8 to 2, p = 0.11.
+- Early stop against no early stop: 4 to 0, p = 0.13. It loses nothing measurable, and half of the questions end in 0.6 s.
+- The rule (stop when the best result has 60% of the question's words) was chosen on the other 200 questions, `public.json`,
+  where infobueso without it found 80%, Keenable 75% and ketch 74%.
+
+Final answers, written from the evidence by Haiku 5.5 and graded by the same model:
+
+| | Correct | Wrong | Not answered |
+| --- | --- | --- | --- |
+| ketch | 70% | 4% | 26% |
+| infobueso | 74% | 4% | 22% |
+
+15 to 7, p = 0.13: it may be chance. The first grading put 20 answers in each call and marked right answers as wrong; it was
+discarded and both arms were graded again one by one. Every "wrong" and every disagreement was then read by hand: one or
+two debatable labels in 30, both against infobueso, left as they were.
+
+On the easy set early stop took the median from 2.4 s to 0.6 s and scored 23 of 24.
+
+Automatic splitting, hard set, no sub-questions given: 90% never splitting, 91% splitting, 98% with the agent's own.
+It only splits obvious parts, so the agent's sub-questions are still worth much more.
 
 ## Published sets, version 0.2 (2026-12-28)
 
@@ -60,7 +96,8 @@ Not worth a permanent browser.
 ## Limits
 
 - The sets are small: differences of one or two questions are noise. Keenable with sub-questions is close to `infobueso`.
-- Finding the fact in the text is not the same as writing a correct answer; only the 16 trap questions check answers.
+- Finding the fact in the text is not the same as writing a correct answer; only the 16 trap questions and the 200 graded answers
+  check that.
 - `infobueso` with keys has scored 98% and 100% on the hard set in different runs. One fact of difference is noise.
 - The holdout was run on several versions, so it is no longer fully unseen. Add new questions from real failures.
 - A first run was discarded: the computer went to sleep and lost the connection.

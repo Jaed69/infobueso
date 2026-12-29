@@ -71,6 +71,7 @@ def bench(tmp_path, monkeypatch):
     ]
     (tmp_path / "public.json").write_text(json.dumps(questions))
     monkeypatch.setattr(public, "HERE", tmp_path)
+    monkeypatch.setattr(public.grade, "BATCH", 20)
     monkeypatch.setattr(public, "RESULTS", tmp_path / "results")
     monkeypatch.setenv("INFOBUESO_HOME", str(tmp_path / "home"))
     monkeypatch.delenv("ANSWER_COMMAND", raising=False)

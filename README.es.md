@@ -32,13 +32,29 @@ En cualquier otro programa que use MCP:
 ## Usar
 
 ```sh
-infobueso "licencia de Meltano"                                    # un dato: 1 infobueso
-infobueso "comparar A y B" -q "licencia de A" -q "licencia de B"   # varios datos: 2 infobuesoes y abre páginas
+infobueso "licencia de Meltano"                                    # un dato: 1 buscador
+infobueso "comparar A y B" -q "licencia de A" -q "licencia de B"   # varios datos: 2 buscadores y abre páginas
 infobueso --read URL "qué buscar"                                  # solo lo importante de una página o PDF
+infobueso --verify "lo que se afirma" URL                          # ¿la página dice eso?
 infobueso --usage                                                  # búsquedas y gasto del mes
 ```
 
-Lo que más mejora los resultados es dividir la pregunta en 2 a 4 subpreguntas **distintas** con `-q`.
+Divide solo las preguntas con partes evidentes, como "comparar A y B", y se detiene en el primer buscador cuando ya
+cubre la pregunta. Lo que más mejora los resultados sigue siendo que tu agente pase 2 a 4 subpreguntas **distintas**
+con `-q`.
+
+## Qué tan bueno es
+
+200 preguntas públicas que nunca se usaron para ajustarlo, tal cual, sin subpreguntas (2026-12-28):
+
+| | Encuentra el dato | Respuesta final correcta | Tiempo habitual |
+| --- | --- | --- | --- |
+| [ketch](https://github.com/1broseidon/ketch) 0.22.1 | 74% | 70% | 0,6 s |
+| `infobueso` sin claves | 78% | no medida | 2,3 s |
+| `infobueso` con claves gratis | 78% | 74% | 2,2 s |
+
+Encuentra más datos que ketch (8 preguntas a 0, p = 0,008). La diferencia en respuestas finales (15 a 7, p = 0,13)
+todavía puede ser casualidad. En preguntas de un solo dato empatan, y ketch es más rápido.
 
 ## Costo y privacidad
 
