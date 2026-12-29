@@ -111,4 +111,6 @@ uv run pytest -q
 uv run python bench/run.py hard     # uses your quotas
 ```
 
-Found a question it answers badly? Open an issue with it: that is the most useful contribution. MIT licence.
+Found a question it answers badly? Open an issue with it: that is the most useful contribution.
+
+Made by [Luciel](https://luciel.dev). MIT licence.

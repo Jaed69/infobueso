@@ -64,3 +64,5 @@ todavía puede ser casualidad. En preguntas de un solo dato empatan, y ketch es 
 - Tus claves quedan en tu computadora, en `~/.config/infobueso/keys.json`.
 
 El [README en inglés](README.md) explica cómo decide y las mediciones.
+
+Hecho por [Luciel](https://luciel.dev). Licencia MIT.

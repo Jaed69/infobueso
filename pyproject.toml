@@ -4,12 +4,14 @@ version = "0.4.1"
 description = "Web search for AI agents that picks its own sources and depth, inside free tiers"
 readme = "README.md"
 license = "MIT"
+authors = [{ name = "Luciel" }]
 license-files = ["LICENSE"]
 keywords = ["search", "mcp", "ai-agents", "research", "metasearch"]
 requires-python = ">=3.11"
 dependencies = ["httpx>=0.28", "trafilatura>=2.0", "pypdf>=5", "mcp>=2"]
 
 [project.urls]
+Author = "https://luciel.dev"
 Repository = "https://github.com/Jaed69/infobueso"
 
 [project.scripts]
