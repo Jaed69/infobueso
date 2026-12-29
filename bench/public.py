@@ -171,7 +171,10 @@ ARMS = {"infobueso": infobueso, "keenable": keenable, "ketch": ketch}
 
 def save(path: Path, rows: dict[str, dict]) -> None:
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(json.dumps(list(rows.values()), ensure_ascii=False, indent=1), encoding="utf-8")
+    with temporary.open("w", encoding="utf-8") as handle:
+        json.dump(list(rows.values()), handle, ensure_ascii=False, indent=1)
+        handle.flush()
+        os.fsync(handle.fileno())  # a sudden restart must not leave an empty file
     os.replace(temporary, path)
 
 
